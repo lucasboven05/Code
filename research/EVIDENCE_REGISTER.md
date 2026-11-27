@@ -32,7 +32,7 @@ Updated: 2026-11-27 (end of Phase 1). **Nothing has been implemented or tested.*
 | F-COSTGEOM | Cost-aware minimum stop | HYPOTHESIS | design logic only |
 | F-VOL1 | Standard volume (Mode 1) | HYPOTHESIS | free CFD data have volume = 0 / tick volume |
 | F-VOL2 | Estimated delta (Mode 2) | HYPOTHESIS | must be labelled "ESTIMATED" |
-| F-VOL3 | Native footprint (Mode 3) | HYPOTHESIS | TradingView Premium/Ultimate only (02) |
+| F-VOL3 | Native footprint (Mode 3) | HYPOTHESIS — **unavailable on owner's Essential plan (Plus+)**; stays out unless upgrade is justified by research | TradingView pricing table (02) |
 | F-RANK | Relative setup score | HYPOTHESIS | not allowed until baseline exists |
 | F-EXIT | BE / trailing / partial exits | HYPOTHESIS | not assumed beneficial |
 | F-NEWS | News blackout filter | HYPOTHESIS | **unvalidatable** without clean calendar |

@@ -15,7 +15,7 @@ Follow `tools/mt5_export/README.md`: install Python → `check` → `test` → s
 1. **Real-terminal verification of the exporter** (owner runs `check`/`test`). Until then the tool is unproven on real MT5 (history depth, timestamp convention, tick availability).
 2. **Commission basis:** is 5 USD/lot charged once or on entry *and* exit? (read one closed deal in History → Deals). **NDX100 commission amount** was not visible in the screenshots.
 3. **Broker name / account type:** optional, not needed by the code; keep private.
-4. **TradingView plan** (you said you will confirm). Until then: free-plan-compatible design.
+4. ~~TradingView plan~~ **Resolved: Essential** (D-022). **New question:** which exact TradingView symbol/feed do you chart (e.g. `OANDA:XAUUSD`, or your broker's own feed)? It decides whether Pine↔Python parity can be exact (needed in Phase 6, not now).
 5. **Where analysis runs:** default = on your PC (D-016). If you later want me to analyse raw broker data in this cloud session you must first confirm your broker's terms allow it.
 6. Broker history depth decides the validation scheme (research/05 amendment); if M1 history is short (< ~6 years) the walk-forward constants will be re-fixed **before** any strategy run and conclusions will be limited.
 

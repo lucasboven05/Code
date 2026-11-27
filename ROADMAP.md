@@ -10,7 +10,7 @@ Legend: ✅ passed · 🟡 in progress · ⬜ not started · ⛔ blocked. Gates 
 | 3 | Baseline tournament | ⬜ | Cost-first screen + placebo run for G, H, D, E2, C (then B, A); weak candidates REJECTED with numbers; registry complete | Real spreads (cost calibration) strongly preferred |
 | 4 | Refinement | ⬜ | Ablations (HTF, regime, sessions, zones, exits, timeframe stacks) with paired-bootstrap evidence; features without OOS benefit removed; order-flow only if data approved | Approval for paid futures data (optional) |
 | 5 | Validation | ⬜ | Stage V criteria C1–C13 evaluated; execution stress; config frozen + git tag; holdout evaluated **once** (C14) | — |
-| 6 | Pine Script | ⬜ | Strategy + indicator + debug scripts; setup-parity vs Python golden outputs; **owner confirms compile in TradingView**; differences documented | Owner compiles/pastes; TV plan; golden CSV export |
+| 6 | Pine Script | ⬜ | Strategy + indicator + debug scripts; setup-parity vs Python golden outputs; **owner confirms compile in TradingView**; differences documented | Owner compiles/pastes in TradingView (Essential); tells me the exact TV symbol/feed; exports the Pine strategy trade list (chart data export is **not** on Essential) |
 | 7 | Adversarial audit | ⬜ | Leakage/repaint/fill/overfit audit with reproducible failing tests fixed; affected validation invalidated if needed | Independent reviewer recommended |
 | 8 | Forward testing | ⬜ | Paper-trading workflow + journal; ≥100 forward signals over ≥3 months; criteria in 05 §8 | Owner executes/records on demo or live-data paper |
 | 9 | Production candidate | ⬜ | Versioned indicator only if evidence justifies; otherwise reported as research prototype | Owner decision on any real money |
