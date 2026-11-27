@@ -1,5 +1,7 @@
 # RED TEAM review — Phase 1 (sequential-role, **not independent**)
 
+> **Update 2026-11-27:** RT-03 (bid/mid ambiguity) is substantially mitigated for broker data — the owner's screenshots show *Chart mode: By bid price* for all three symbols. RT-04 (timezone) is addressed for the broker clock by the exporter's `server_time_check.json` (tested on synthetic data only; not yet on real data). RT-15 changes: the only feed is the broker's (no independent second feed); a second-feed check is deferred.
+
 **Provenance disclosure:** no separate agent or human performed this review. It was written by the same model that wrote the Phase 1 documents, in a deliberately adversarial pass, after the documents were drafted. It therefore shares my blind spots. Treat it as a checklist of objections and tests to *build*, not as an independent approval. An independent reviewer (the owner, a human quant, or a separately spawned agent if the owner permits) should repeat it before Phase 5.
 
 Each finding: objection → why it matters → concrete reproducible test or fix → severity (C = blocks Phase 2 gate, M = must fix before Phase 3, L = track).

@@ -6,7 +6,7 @@ Legend: ✅ passed · 🟡 in progress · ⬜ not started · ⛔ blocked. Gates 
 |---|---|---|---|---|
 | 0 | Environment & repository | ✅ | Env inspected; repo + docs created; data/tooling feasibility probed with real requests | — |
 | 1 | Research design | ✅ | Evidence review; tournament spec with exact rules; validation methodology + criteria fixed; hypothesis ranking; infra plan; red-team pass; data requirements named | — |
-| 2 | Research infrastructure | ⬜ (next) | See `research/07` §5: tests green incl. prefix-invariance, leak canary, holdout guard, DSR known-answer, null-calibration; QC report for XAUUSD/NSXUSD/EURUSD; partition dates committed before any strategy run | **Blocking questions in STATUS.md** (broker, specs, export or allowlist, TV plan) — Phase 2 can *start* without them using HistData |
+| 2 | Research infrastructure | 🟡 started: MT5 export tool ✅ (synthetic-tested only), sizing ✅; rest pending | See `research/07` §5: tests green incl. prefix-invariance, leak canary, holdout guard, DSR known-answer, null-calibration; QC report for XAUUSD/NSXUSD/EURUSD; partition dates committed before any strategy run | Owner runs `tools/mt5_export` (`check`, `test`, `full`) and sends `share_safe/`; commission basis; TV plan. Analysis is designed to run on the owner's PC (D-016) |
 | 3 | Baseline tournament | ⬜ | Cost-first screen + placebo run for G, H, D, E2, C (then B, A); weak candidates REJECTED with numbers; registry complete | Real spreads (cost calibration) strongly preferred |
 | 4 | Refinement | ⬜ | Ablations (HTF, regime, sessions, zones, exits, timeframe stacks) with paired-bootstrap evidence; features without OOS benefit removed; order-flow only if data approved | Approval for paid futures data (optional) |
 | 5 | Validation | ⬜ | Stage V criteria C1–C13 evaluated; execution stress; config frozen + git tag; holdout evaluated **once** (C14) | — |
@@ -16,7 +16,7 @@ Legend: ✅ passed · 🟡 in progress · ⬜ not started · ⛔ blocked. Gates 
 | 9 | Production candidate | ⬜ | Versioned indicator only if evidence justifies; otherwise reported as research prototype | Owner decision on any real money |
 
 ## Phase 2 task list (concrete)
-2.1 pin deps + CI · 2.2 ingestion/QC/manifest + owner MT5 export tool · 2.3 features + causality tests · 2.4 execution simulator + risk + tests · 2.5 strategy base, G, placebo, metrics, bootstrap, registry · 2.6 validation tooling (partition, WF, purge, DSR, PBO, holdout guard) · 2.7 full free-data download, QC census, spread calibration, **commit partition dates**.
+2.1 pin deps + CI · 2.2 ingestion/QC/manifest for the MT5 export format (**export tool done**) · 2.3 features + causality tests · 2.4 execution simulator + risk + tests · 2.5 strategy base, G, placebo, metrics, bootstrap, registry · 2.6 validation tooling (partition, WF, purge, DSR, PBO, holdout guard) · 2.7 owner's full MT5 export (stays local), QC census, spread model, **commit partition dates**.
 
 ## Standing rules for every phase
 Update STATUS.md and DECISIONS.md at each milestone · log experiments in `experiments/registry.csv` before reading results · end each phase with the 8-point report (MASTER_SPEC §30) · never relax acceptance criteria after seeing a result.

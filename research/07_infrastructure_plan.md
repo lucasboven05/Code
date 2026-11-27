@@ -1,5 +1,9 @@
 # 07 — Research infrastructure plan (Phase 2 blueprint)
 
+> **AMENDMENT 2026-11-27 (owner instruction, DECISIONS D-015/D-016):** HistData and Dukascopy are **not used** (licensing uncertain; Dukascopy's terms restrict automated extraction; no scraping). The primary data source is the owner's own **MT5 broker data** exported locally with `tools/mt5_export`, and it **stays on the owner's PC**. Text below that recommends HistData/Dukascopy is kept as history and is superseded by this note.
+
+> **Compute-location constraint (D-016):** broker price data must not be uploaded to GitHub/cloud without permission. The whole lab (ingestion → simulator → validation → reports) is therefore designed to **run on the owner's Windows PC with one command** (pure Python, no Linux-only dependencies); only aggregate reports/`share_safe` outputs are shared. This also affects CI: tests use synthetic fixtures only.
+
 Goal: a small, transparent, causal, reproducible lab whose first deliverable is the ability to **prove it cannot leak the future and cannot manufacture an edge from noise** — before any real result is read.
 
 ## 1. Design principles
@@ -13,7 +17,7 @@ Goal: a small, transparent, causal, reproducible lab whose first deliverable is 
 ## 2. Module map (src/)
 | Package | Contents | Notes |
 |---|---|---|
-| `src/data/` (new, ingestion) | `ingest_histdata.py`, `ingest_mt5_csv.py`, `ingest_dukascopy_csv.py`, `qc.py`, `resample.py`, `manifest.py`, `sessions.py` | Writes `data/processed/<provider>/<symbol>/<tf>.parquet` + manifest JSON. Timezone conversion once, at ingestion; DST tests. |
+| `src/data/` (new, ingestion) | `ingest_mt5_export.py` (reads the tool's `raw/rates_M1` + `raw/ticks` chunks), `qc.py`, `resample.py`, `manifest.py`, `sessions.py` | Writes `data/processed/<provider>/<symbol>/<tf>.parquet` + manifest JSON. Timezone conversion once, at ingestion; DST tests. |
 | `src/features/` | `atr.py` (Wilder), `er.py`, `pivots.py` (stores `idx` and `known_at`), `htf.py` (completed-bar alignment), `zones.py` (FVG/OB lifecycle), `sessions.py`, `vol_percentile.py`, `vwap.py` (volume-gated) | each with prefix-invariance test |
 | `src/strategies/` | `base.py` (state machine scaffolding, explicit states + expiry + invalidation + duplicate keys), `g_trend.py`, `h_inside.py`, `d_orb.py`, `c_compress.py`, `e_meanrev.py`, `b_sweep.py`, `a_zone.py`, `placebo.py` | One file per candidate; shared nothing except `base`/features |
 | `src/execution/` | `costs.py` (spread tables, commission, slippage), `orders.py` (market/limit/stop semantics per 04 §0.3), `simulator.py`, `intrabar.py` (1M resolution) | Independent of strategy code |
@@ -40,7 +44,7 @@ Listing from MASTER_SPEC §16 plus the audit additions:
 7. Order submission vs. fill timing (market fills next open; no fill on signal bar).
 8. Bid/ask handling: for a bid-only series, longs pay `+spread` at entry and exit at bid, shorts mirror — checked against hand-computed trades.
 9. Position sizing: tick value, lot step rounding, currency conversion; **raises** if specs missing.
-10. Session boundaries incl. DST; HistData fixed-EST→UTC conversion on a January **and** a July file (see 01).
+10. Session boundaries incl. DST; broker server-clock→UTC conversion (assumption A1 = New York + 7 h, verified by `server_time_check.json`; tests on January **and** July data and on UK/US DST-divergence weeks — the exporter already has such tests).
 11. Missing data / gaps / duplicates; weekend and holiday handling; no signals created across a data gap beyond tolerance.
 12. Duplicate signal prevention.
 13. **Prefix-invariance** (spec §16): for random T, `signals(data[:T])` == `signals(data)[ ≤ T ]` for every strategy and feature.
@@ -54,12 +58,12 @@ Listing from MASTER_SPEC §16 plus the audit additions:
 | Step | Deliverable | Gate |
 |---|---|---|
 | 2.1 | `requirements.txt` (pinned), `pyproject`/pytest config, CI workflow running pytest | pins resolved by an actual install |
-| 2.2 | Ingestion + QC + manifest for **one** HistData file (sample) and MT5-CSV format; the owner-run **MT5 export script** (MQL5 or `MetaTrader5` Python) in `tools/` | QC report generated; timezone tests (Jan+Jul) |
+| 2.2 | ✅ owner-run **MT5 export tool** `tools/mt5_export` (done, 32 synthetic-fake tests, **not yet run on a real terminal**); ingestion + QC + manifest for its output format | QC report generated; timezone tests (Jan+Jul) |
 | 2.3 | Features (ATR, ER, pivots, HTF, sessions) + tests 1,2,10,13,14,17 | green |
 | 2.4 | Execution simulator + risk + tests 5–9, 11, 12 | green |
 | 2.5 | Strategy base + G + placebo + metrics + bootstrap + registry wrapper | known-answer & null-calibration (16) green |
 | 2.6 | Validation tooling: partition config, walk-forward, purge, DSR/PBO (with published numerical examples as tests), holdout guard | tests 15, 16, 18 green |
-| 2.7 | Full data download of HistData for XAUUSD/NSXUSD/EURUSD (raw, read-only, manifest), QC census, spread calibration vs owner's S1/S3 sample | QC report reviewed; **partition dates committed before any strategy run** |
+| 2.7 | Owner's full MT5 export (raw, read-only, **stays local**), QC census, spread model from `spread_summary.csv` vs owner's S1/S3 sample | QC report reviewed; **partition dates committed before any strategy run** |
 **Phase 2 gate:** all tests green; null-calibration passes; QC report for all datasets; partition & criteria files committed; red-team review of the infrastructure (sequential role) with no open critical issue.
 
 ## 6. Dependencies (to pin after install in 2.1)
@@ -74,6 +78,6 @@ numpy, pandas, pyarrow, scipy, statsmodels (Politis–White helpers/OLS), matplo
 |---|---|
 | Slow Python loops | Work on 5M/15M bars; M1 only for intrabar resolution; profile; numba if needed |
 | Silent timezone/DST bugs | Dedicated tests with divergence weeks; assert session-open bars on known dates |
-| HistData bid/mid ambiguity | Calibrate vs S1/S3; test both conventions; report sensitivity |
+| Bid/ask reconstruction | Broker bars are bid-based (screenshots); ask = bid + per-bar spread × point; tested with hand-computed trades |
 | Pine parity later | Keep ATR/EMA definitions identical to Pine built-ins (`ta.atr` = RMA of TR); document warm-up differences; golden CSVs for Phase 6 |
 | Free-data licence | Raw data not committed; manifests only; owner reads provider terms (flagged in 01) |

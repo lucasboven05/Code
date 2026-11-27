@@ -18,7 +18,8 @@ A research-first quantitative system for XAUUSD, NAS100/US100 and EURUSD (intrad
 9. Never claim Pine compiles unless it was actually compiled in TradingView. Python tests do not prove Pine compiles.
 10. No in-sample-only profitability claims. Synthetic data is for unit tests only — never for performance conclusions.
 11. No live/real-money trading or broker connection without explicit written authorization. Never ask for brokerage credentials.
-12. Do not buy data/services without owner approval. Never commit secrets, broker info or restricted/licensed datasets.
+12. Do not buy data/services without owner approval. Never commit secrets, broker identity/balance or restricted/licensed datasets.
+13. Data-provider terms: never scrape or automate extraction from a provider (HistData, Dukascopy, …) without written permission. Broker price data exported by the owner stays on the owner's PC and is never uploaded to GitHub or any cloud service without the owner's explicit permission; share only aggregates (e.g. `share_safe/`).
 
 ## Status vocabulary (use exactly)
 Feature maturity: HYPOTHESIS → THEORETICAL → IMPLEMENTED → TESTED → VALIDATED | REJECTED.
@@ -26,7 +27,8 @@ Strategy class: REJECTED / RESEARCH ONLY / PROMISING BUT UNVALIDATED / HISTORICA
 Every doc that mentions a feature must use these words, and `research/EVIDENCE_REGISTER.md` is the single ledger.
 
 ## Engineering conventions
-- Python ≥3.13 (env has 3.13). Pin dependencies; record RNG seeds in every experiment config.
+- Python ≥3.12 (sandbox has 3.13; owner's Windows PC will run 3.12/3.13). Code must stay Windows-compatible (the lab is meant to run locally on the owner's PC). Pin dependencies; record RNG seeds in every experiment config.
+- Position sizing uses exact decimals and contract size × price distance (never the tick-value display); NO TRADE if the minimum lot exceeds the risk budget.
 - Timestamps: UTC, bar-OPEN time, `datetime64[ns, UTC]`. A bar is *observable* only at open+timeframe. Store both pivot location and confirmation time.
 - Raw data in `data/raw/` is immutable (read-only, checksummed in `data/manifest/`). Raw/licensed data is git-ignored; manifests are committed.
 - Every experiment is logged in `experiments/registry.csv` *before* its results are read (needed for multiple-testing correction).

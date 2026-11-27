@@ -1,5 +1,7 @@
 # 04 — Candidate strategy tournament specification (pre-registered)
 
+> **AMENDMENT 2026-11-27 (owner instruction, DECISIONS D-015/D-016):** HistData and Dukascopy are **not used** (licensing uncertain; Dukascopy's terms restrict automated extraction; no scraping). The primary data source is the owner's own **MT5 broker data** exported locally with `tools/mt5_export`, and it **stays on the owner's PC**. Text below that recommends HistData/Dukascopy is kept as history and is superseded by this note.
+
 Status of every item below: **HYPOTHESIS / THEORETICAL** (nothing implemented, nothing tested). This file is frozen as the *pre-registration* once committed; changes after seeing any result must be logged in DECISIONS.md as amendments and the affected trials counted in the registry.
 
 ## 0. Common conventions (apply to all candidates)
@@ -20,7 +22,8 @@ Status of every item below: **HYPOTHESIS / THEORETICAL** (nothing implemented, n
 - **Stop** fills at stop price minus slippage; if the bar opens beyond it, fills at the open. **Target** is a limit (touch+1).
 - **Same-bar stop and target ⇒ stop first** unless 1M data inside that bar shows the order of events; unresolved cases are counted and reported.
 - Costs: spread (per instrument, time-of-day dependent once calibrated), commission, slippage. Placeholder assumptions until calibrated from S1/S3/S4 (see 01), all `UNVERIFIED` assumptions: XAUUSD ≈ 0.25 USD, NAS100 ≈ 1.5 index pts, EURUSD ≈ 0.8 pip + commission per owner's account. Every result is also reported at 1.5× and 2× costs.
-- **Cost-aware geometry rule (anti "cost trap"):** a setup is skipped (reason `COST_TOO_HIGH`) if `stop_distance < max(0.5·ATR_tf, 8·spread)` so round-trip cost ≤ ~0.12–0.25R. Skips are logged.
+- **Cost-aware geometry rule (anti "cost trap"):** a setup is skipped (reason `COST_TOO_HIGH`) if `stop_distance < max(0.5·ATR_tf, 8·(spread + commission_per_unit))` where commission_per_unit = commission per lot ÷ contract size converted to price units (amended 2026-11-27, D-017: commission on EURUSD alone is 0.05–0.10R at a 10-pip stop), so round-turn cost ≤ ~0.12–0.25R.
+- **Intraday-only rule (amended 2026-11-27, D-017):** every position is closed before **23:25 server time** (≈16:25 New York) — avoids rollover-hour spread blow-outs, triple-swap days and weekend gaps; financing is therefore excluded from the model (research/08). Skips are logged.
 - One position per instrument; no pyramiding; max trades/day configurable (default 2); daily loss cap −1% (−4R at 0.25% risk); cooldown after 2 consecutive losses = rest of session (research default).
 - **R** = initial risk = |fill_entry − stop|, **including** spread/slippage effects realised at entry. `net_R = (pnl_price − commission_price)/R`. Timed-out trades are closed at the next open (cost applied) and counted by their realised R (never dropped).
 
@@ -81,10 +84,10 @@ Each configuration in a grid below is one registered trial (`experiments/registr
 
 ## E. Range / statistical-equilibrium mean reversion
 - **Hypothesis:** in low-efficiency (range) conditions, short-term price deviations from a rolling equilibrium partly revert (liquidity-provision premium). 
-- **E2 (volume-free; testable on HistData):** `z_i = (C_i − SMA_n(C))_i / SD_n(C)_i` on 15M; `n ∈ {48, 96}`. **Gate (factor):** `ER_30(i) ≤ 0.30` (on/off). Long when `z_i ≤ −z0`, short when `z_i ≥ +z0`, market at next open.
+- **E2 (volume-free; testable on the broker's MT5 bars):** `z_i = (C_i − SMA_n(C))_i / SD_n(C)_i` on 15M; `n ∈ {48, 96}`. **Gate (factor):** `ER_30(i) ≤ 0.30` (on/off). Long when `z_i ≤ −z0`, short when `z_i ≥ +z0`, market at next open.
 - **Exit:** target = SMA_n at entry time (frozen at signal); stop = `entry ∓ 1.5·ATR_14`; time exit 24 bars; no re-entry in the same direction for 8 bars.
 - **Parameters:** `n ∈ {48, 96}`, `z0 ∈ {2.0, 2.5}`, gate on/off ⇒ 8 configs.
-- **E1 (session-VWAP bands):** VWAP and σ-bands need volume. **Not testable on free data (HistData volume = 0; FX/CFD volume would be tick volume).** E1 is deferred; permitted data: futures (S5) or TradingView-native volume for forward/parity checks only. Status: HYPOTHESIS, data-blocked.
+- **E1 (session-VWAP bands):** VWAP and σ-bands need volume. **Not testable with broker data (CFD volume is *tick volume*, not traded volume).** E1 is deferred; permitted data: futures (S5) or TradingView-native volume for forward/parity checks only. Status: HYPOTHESIS, data-blocked.
 - **Fails in:** trend days (negative skew: many small wins, rare large loss — **report skew/tail, not just win rate**), news events.
 - **Execution problems:** limit-order non-fills are *not* assumed (market entry used), so costs are fully charged. **Leakage:** `SMA/SD` windows trailing; target frozen at signal time (not re-computed after).
 

@@ -1,5 +1,7 @@
 # 00 — Environment audit (Phase 0)
 
+> **AMENDMENT 2026-11-27 (owner instruction, DECISIONS D-015/D-016):** HistData and Dukascopy are **not used** (licensing uncertain; Dukascopy's terms restrict automated extraction; no scraping). The primary data source is the owner's own **MT5 broker data** exported locally with `tools/mt5_export`, and it **stays on the owner's PC**. Text below that recommends HistData/Dukascopy is kept as history and is superseded by this note.
+
 Date: 2026-11-27. Everything below was observed in this session unless marked `UNVERIFIED`.
 
 ## Runtime
@@ -19,7 +21,7 @@ Date: 2026-11-27. Everything below was observed in this session unless marked `U
 |---|---|---|
 | pypi.org | 200 | Python packages installable |
 | tradingview.com Pine docs | 200 | Official Pine v6 docs readable (used in 02) |
-| www.histdata.com | 200 and **one real file downloaded** | Free M1 data obtainable programmatically (see 01) |
+| www.histdata.com | 200; **one file was fetched once as a feasibility probe** | **Retracted/superseded:** the owner has since said not to scrape providers. That single request went through the site's download form; the file was deleted from the sandbox and never committed. No further HistData access will be made. |
 | datafeed.dukascopy.com | **connection reset by proxy** | Not reachable from this sandbox (blocked host). Not routed around. |
 | stooq.com | no connection | unavailable |
 | query1.finance.yahoo.com | 200 on one probe / 429 on another | unreliable; and unsuitable for validation (see 01) |

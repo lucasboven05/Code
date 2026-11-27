@@ -40,7 +40,12 @@ Updated: 2026-11-27 (end of Phase 1). **Nothing has been implemented or tested.*
 ## Infrastructure claims
 | Claim | Status |
 |---|---|
-| HistData M1 reachable and parseable | **Verified once** (XAUUSD 2023; volume=0; EST-no-DST per site FAQ) — scratchpad only, not in repo |
-| Dukascopy feed reachable from sandbox | **No** (blocked) |
+| HistData / Dukascopy | **NOT USED (owner instruction).** One HistData probe request was made before the instruction; deleted, not committed (DECISIONS D-015) |
+| MT5 export tool (`tools/mt5_export`) | **IMPLEMENTED.** TESTED against a **synthetic fake** only (32 tests incl. mutation checks). **NOT yet run on a real MT5 terminal** → not validated |
+| Position sizing (`src/risk/sizing.py`) | **IMPLEMENTED, TESTED** (8 unit tests; one float bug found and fixed). Specs from screenshots are `UNVERIFIED` |
+| Broker clock = New York + 7 h | HYPOTHESIS (inferred from session tables); tool tests it on real data |
 | Pine compiles | **No Pine code exists; nothing compiled** |
 | Backtest results | **None exist** |
+
+## Broker facts (from owner screenshots, research/08) — all UNVERIFIED until the tool's `check` confirms
+Chart mode = bid for XAUUSD/EURUSD/NDX100 · contract sizes 100 / 100,000 / 20 · lot min 0.01, step 0.01 · commission 5 USD/lot shown for XAUUSD & EURUSD (basis unclear), NDX100 amount not visible · intraday-flat rule adopted.

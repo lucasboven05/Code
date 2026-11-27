@@ -1,58 +1,103 @@
-# Instrument metadata template. `null` = UNKNOWN — must be filled from the owner's MT5 Symbol Specification.
-# Position sizing REFUSES to compute lots while required fields are null (MASTER_SPEC §14).
-schema_version: 1
+# Instrument metadata. Values from owner's screenshots are UNVERIFIED until `tools/mt5_export check` output replaces them.
+# `null` = UNKNOWN. Position sizing REFUSES to compute lots while required fields are null (MASTER_SPEC 14).
+# No broker name / account type / balance in this committed file (DECISIONS D-014).
+schema_version: 2
 instruments:
   XAUUSD:
     asset_class: metal_spot_cfd
-    broker_symbol: null
-    digits: null
-    tick_size: null
+    broker_symbol: XAUUSD
+    digits: 2
+    tick_size: 0.01
     tick_value_account_ccy: null
-    contract_size: null
-    lot_min: null
-    lot_step: null
-    lot_max: null
+    contract_size: 100
+    lot_min: 0.01
+    lot_step: 0.01
+    lot_max: 5
     commission_per_lot_round_turn: null
-    typical_spread_price: null          # measured, not assumed; placeholder in research/04 is 0.25 USD (UNVERIFIED)
-    trading_hours_note: null
-    volume_type: null                   # none | tick | exchange | estimated
-    research_proxy_sources: [histdata_XAUUSD_M1]
-    related_futures_context: [GC, MGC]  # context only, NOT substitutes
+    typical_spread_price: null
+    trading_hours_note: server clock Mon 01:01-23:59, Tue-Thu 01:00-23:59, Fri 01:00-23:49
+    volume_type: tick
+    research_proxy_sources:
+    - mt5_export_XAUUSD_M1
+    related_futures_context:
+    - GC
+    - MGC
+    volume_limit: 10
+    currency_profit: USD
+    currency_margin: USD
+    chart_mode: bid
+    commission_per_lot_per_side_or_unknown: 5.0
+    commission_basis: displayed 5 USD per lot ("in deals"); per-side vs round-turn UNVERIFIED
+    swap_long_points: -74.2188
+    swap_short_points: 26.4072
+    triple_swap_day: Wednesday
+    tick_value_displayed_by_app: 0.01
+    specs_source: owner MT5 mobile screenshots 2026-11-27 (UNVERIFIED until tools/mt5_export 'check' confirms)
   NAS100:
     asset_class: equity_index_cfd
-    broker_symbol: null                 # US100 / NAS100 / USTEC — owner to confirm
-    digits: null
+    broker_symbol: NDX100
+    digits: 2
     tick_size: null
     tick_value_account_ccy: null
-    contract_size: null
-    lot_min: null
-    lot_step: null
-    lot_max: null
+    contract_size: 20
+    lot_min: 0.01
+    lot_step: 0.01
+    lot_max: 10
     commission_per_lot_round_turn: null
-    typical_spread_price: null          # placeholder in research/04 is 1.5 index points (UNVERIFIED)
-    trading_hours_note: null
-    volume_type: null
-    research_proxy_sources: [histdata_NSXUSD_M1]
-    related_futures_context: [NQ, MNQ]
+    typical_spread_price: null
+    trading_hours_note: server clock Mon-Thu 01:00-23:59, Fri 01:00-23:49
+    volume_type: tick
+    research_proxy_sources:
+    - mt5_export_NDX100_M1
+    related_futures_context:
+    - NQ
+    - MNQ
+    volume_limit: 100
+    currency_profit: USD
+    currency_margin: USD
+    chart_mode: bid
+    commission_per_lot_per_side_or_unknown: null
+    commission_basis: amount not visible in screenshot; wording "in/out deals"
+    swap_long: -7.668
+    swap_short: 1.112
+    swap_type: percentage terms
+    triple_swap_day: Friday
+    tick_size_displayed_by_app: 0.0
+    tick_value_displayed_by_app: 0.0
+    specs_source: owner MT5 mobile screenshots 2026-11-27 (UNVERIFIED until tools/mt5_export 'check' confirms)
   EURUSD:
     asset_class: fx_spot
-    broker_symbol: null
-    digits: null
+    broker_symbol: EURUSD
+    digits: 5
     tick_size: null
     tick_value_account_ccy: null
     contract_size: 100000
-    lot_min: null
-    lot_step: null
-    lot_max: null
+    lot_min: 0.01
+    lot_step: 0.01
+    lot_max: 20
     commission_per_lot_round_turn: null
-    typical_spread_price: null          # placeholder in research/04 is 0.8 pip (UNVERIFIED)
-    trading_hours_note: null
-    volume_type: tick                   # FX volume is tick volume, never real volume
-    research_proxy_sources: [histdata_EURUSD_M1]
-    related_futures_context: [6E, M6E]
+    typical_spread_price: null
+    trading_hours_note: server clock Mon-Thu 00:00-24:00, Fri 00:00-23:49
+    volume_type: tick
+    research_proxy_sources:
+    - mt5_export_EURUSD_M1
+    related_futures_context:
+    - 6E
+    - M6E
+    volume_limit: 100
+    currency_profit: USD
+    currency_margin: EUR
+    chart_mode: bid
+    commission_per_lot_per_side_or_unknown: 5.0
+    commission_basis: displayed 5 USD per lot; per-side vs round-turn UNVERIFIED
+    swap_long_points: -9.3444
+    swap_short_points: 0.872
+    triple_swap_day: Wednesday
+    specs_source: owner MT5 mobile screenshots 2026-11-27 (UNVERIFIED until tools/mt5_export 'check' confirms)
 account:
-  currency: null
-  initial_equity_research: 10000       # research placeholder only
+  currency: USD
+  equity_note: 'real balance is private: configs/local/account.yaml (git-ignored). Research placeholder 10000 only inside
+    tests.'
 risk_defaults:
   risk_per_trade_pct: 0.25
   max_daily_loss_pct: 1.0
@@ -60,3 +105,6 @@ risk_defaults:
   max_trades_per_day: 2
   pyramiding: false
   martingale: false
+intraday_rule:
+  flat_before_server_time: '23:25'
+  reason: avoid rollover-hour spreads, triple swap and weekend gaps (research/08)

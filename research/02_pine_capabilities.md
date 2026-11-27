@@ -1,5 +1,7 @@
 # 02 — Pine Script v6 capabilities and constraints (official docs, read 2026-11-27)
 
+> **Owner priority 2026-11-27 — TradingView FREE-plan compatibility (D-019).** Plan not yet confirmed by the owner. Third-party sources (not TradingView's pricing page; `UNVERIFIED`) describe Basic as roughly: 2 indicators per chart, 3 price alerts (no indicator-based alerts), ~5,000 historical bars, delayed data on some exchanges. Design consequences until the owner confirms: **one combined indicator script** (not four), no dependence on alerts from indicators (alerts are optional and will be documented as plan-dependent), no reliance on deep intraday history, Premium-only features (`request.footprint`, Bar detalization, extra bars) strictly optional and auto-disabled with a visible "Volume mode: 1" status. Python remains the validation authority.
+
 Sources: TradingView official Pine docs pages fetched directly (release-notes, concepts/repainting, concepts/other-timeframes-and-data, concepts/strategies, writing/limitations, migration to v6). Third-party blog claims are excluded unless flagged.
 
 ## 1. Non-repainting higher-timeframe data (rule 2/3)

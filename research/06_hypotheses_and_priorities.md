@@ -1,5 +1,7 @@
 # 06 — Most promising starting hypotheses and test order (Phase 1 output)
 
+> **AMENDMENT 2026-11-27 (owner instruction, DECISIONS D-015/D-016):** HistData and Dukascopy are **not used** (licensing uncertain; Dukascopy's terms restrict automated extraction; no scraping). The primary data source is the owner's own **MT5 broker data** exported locally with `tools/mt5_export`, and it **stays on the owner's PC**. Text below that recommends HistData/Dukascopy is kept as history and is superseded by this note.
+
 All items are **HYPOTHESIS** (no data analysed yet). "Promising" here means *cheapest to test properly and best-supported by published evidence*, **not** expected to work. Priors are my judgement from 03, expressed qualitatively on purpose; I have no data to quantify them. My honest base rate: most retail-style intraday rules fail after costs and multiple-testing correction, so the plausible outcomes are (a) a small edge in one or two niches, or (b) no robust edge.
 
 ## Priority order for Phase 3 (run in this order, cheapest first, all under the same gates)
@@ -38,6 +40,6 @@ Rationale for running A and B *last but not skipping them*: the owner's mission 
 - Edge disappears when entry delayed by one bar → REJECTED as non-executable manually.
 
 ## Unresolved questions that matter
-1. Is HistData's price a bid, mid or something else, and does it match the owner's broker closely enough? (affects spread modelling) → calibrate against S1/S3 overlap sample in Phase 2.
-2. NAS100 CFD trading hours in HistData (24h vs cash-only) and the broker's session breaks.
+1. ~~HistData bid/mid~~ — resolved by the owner's screenshots: broker charts are **bid-based** (research/08). Remaining: exact spread series (tool).
+2. NDX100 CFD session breaks are known (01:00–23:59 server); how it is priced outside US cash hours is `UNVERIFIED`.
 3. Realistic spread/slippage by time of day (owner's account specs).

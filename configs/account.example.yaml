@@ -1,0 +1,5 @@
+# Copy to configs/local/account.yaml (that folder is git-ignored). NEVER commit real values.
+account_currency: USD
+equity: null            # your real balance; used only for position-size illustrations
+broker_name: null       # optional, private
+account_type: null      # optional, private
