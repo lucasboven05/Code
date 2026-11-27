@@ -1,0 +1,69 @@
+# Machine-readable copy of research/05_validation_methodology.md (the .md is authoritative).
+# Pre-registered 2026-11-27. Do not change after any stage using these values has been evaluated.
+schema_version: 1
+partition:
+  development_frac: 0.60
+  validation_frac: 0.20
+  holdout_frac: 0.20
+  window_start: null          # set in Phase 2.7 BEFORE any strategy run; commit hash recorded in DECISIONS.md
+  window_end: null
+  embargo_between_segments_trading_days: 10
+walk_forward:
+  scheme: anchored_expanding
+  initial_train_months: 36
+  test_block_months: 6
+  step_months: 6
+  validation_looks_per_family_max: 3
+bootstrap:
+  method: stationary
+  block_rule: politis_white_patton_clipped
+  block_min_days: 5
+  block_max_days: 40
+  n_resamples: 10000
+  ci_levels: [0.90, 0.95]
+parameter_selection:
+  rule: neighbourhood_median
+  neighbourhood_positive_frac_min: 0.70
+  neighbourhood_pf_min: 1.15
+cost_screen:
+  gross_expectancy_over_cost_min: 2.0
+  min_stop_atr_mult: 0.5
+  min_stop_spread_mult: 8
+placebo:
+  n_draws: 1000
+  p_max: 0.05
+  match: [session, hour, weekday, atr_percentile_tercile]
+pbo:
+  cscv_blocks: 16
+  pbo_max: 0.25
+dsr:
+  prob_min: 0.95
+acceptance:
+  C1_lower_bound_95_one_sided_gt: 0.0
+  C2_pf_min: 1.30
+  C2_pf_aspirational: 1.50
+  C3_min_trades_per_asset_strategy: 150
+  C3_min_trades_pooled: 300
+  C3_min_n_eff: 100
+  C4_max_dd_R_observed: 20
+  C4_max_dd_R_mc95: 40
+  C5_cost_mult_expectancy_positive: 1.5
+  C5_cost_mult_pf_min: 2.0
+  C5_pf_min_at_2x: 1.10
+  C6_drop_top_trades: {min_count: 5, frac: 0.02}
+  C6_pf_min_after_drop: 1.10
+  C7_positive_halfyear_frac_min: 0.60
+  C7_max_halfyear_share_of_profit: 0.40
+  C7_min_halfyears: 6
+  C8_neighbourhood_positive_frac_min: 0.70
+  C9_dsr_prob_min: 0.95
+  C9_pbo_max: 0.25
+  C10_placebo_p_max: 0.05
+  C14_holdout_pf_min: 1.30
+forward_test:
+  min_signals: 100
+  min_months: 3
+  realised_cost_over_model_max: 1.25
+  executable_signal_frac_min: 0.90
+seeds:
+  derivation: numpy.random.SeedSequence(registry_id)

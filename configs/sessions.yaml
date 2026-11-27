@@ -1,0 +1,15 @@
+# Session definitions in IANA local time (DST handled by the tz database). Pre-registered defaults; not tuned.
+schema_version: 1
+sessions:
+  asia_range:        {tz: UTC,              start: "00:00", end: "07:00", note: "Asian-range liquidity window used by strategy B"}
+  tokyo_cash:        {tz: Asia/Tokyo,       start: "09:00", end: "15:00"}
+  london:            {tz: Europe/London,    start: "08:00", end: "16:30"}
+  new_york:          {tz: America/New_York, start: "08:00", end: "17:00"}
+  london_ny_overlap: {tz: America/New_York, start: "08:00", end: "12:00"}
+  us_cash_open:      {tz: America/New_York, start: "09:30", end: "11:30"}
+orb:
+  NAS100: [{name: us_cash,    tz: America/New_York, or_start: "09:30", or_minutes: [15, 30], window_end: "11:30", flat_by: "15:55"}]
+  XAUUSD: [{name: london,     tz: Europe/London,    or_start: "08:00", or_minutes: [30],     window_end: "11:00"},
+           {name: ny_comex,   tz: America/New_York, or_start: "08:20", or_minutes: [30],     window_end: "11:20"}]
+  EURUSD: [{name: london,     tz: Europe/London,    or_start: "08:00", or_minutes: [30],     window_end: "11:00"}]
+dst_note: "US and UK change DST on different dates (US second Sun Mar/first Sun Nov; UK last Sun Mar/Oct): tests must cover divergence weeks."

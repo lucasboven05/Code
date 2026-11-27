@@ -1,0 +1,22 @@
+# Plain-language glossary
+
+- **Edge**: a repeatable advantage that makes average trades positive *after* costs. Looking good on a chart is not an edge.
+- **Expectancy (in R)**: average profit per trade measured in units of the amount you risk. +0.2R means: on average you make 0.2 × your risk per trade.
+- **R**: your initial risk on a trade (entry to stop distance, including spread). A 2R win makes twice what you risked.
+- **Profit factor**: total winnings ÷ total losses. 1.3 means you win £1.30 for each £1 lost.
+- **Spread / slippage / commission**: the costs of trading. Spread = difference between buy and sell price; slippage = getting a worse price than expected; commission = broker fee. For small intraday stops these can eat the whole edge.
+- **Out-of-sample (OOS)**: data the strategy was not tuned on. The only evidence that counts.
+- **Walk-forward**: repeatedly tune on the past, then trade the next unseen period, and stitch the unseen periods together.
+- **Holdout**: a final slice of history locked away until the very end; looked at once.
+- **Overfitting**: tuning rules until they fit past noise. More configurations tried ⇒ more likely a lucky winner (see Deflated Sharpe).
+- **Deflated Sharpe / PBO**: statistics that adjust performance for how many variants were tried.
+- **Placebo (null) test**: random entries with the same risk/exit rules. If your strategy does not beat random-with-the-same-rules, it has no edge.
+- **Lookahead / repainting**: using information that was not yet known (lookahead) or signals that change after the fact (repainting). Both make backtests lie.
+- **Confirmed pivot**: a swing high/low is only known after a few more bars have printed; we record when it became known.
+- **Order block / Fair value gap / liquidity sweep / MSS**: popular price-action ideas (last opposite candle before a strong move / a 3-candle price gap / a brief poke beyond an obvious level then reversal / a break of a recent swing). Here they are defined by exact rules and tested like anything else.
+- **ORB**: opening range breakout — trade a break of the first minutes' high/low of a session.
+- **Regime**: the current market "type" (trending, ranging, calm, wild), measured with trailing data only.
+- **CFD**: contract for difference — what most MT5 brokers offer for gold/Nasdaq/EURUSD; different from futures (NQ, GC), which are separate instruments.
+- **Tick volume**: number of price updates, not number of contracts traded — not real volume.
+- **Data modes**: 1 = price + standard volume; 2 = *estimated* buy/sell split; 3 = real footprint data (TradingView Premium+).
+- **NO TRADE**: a valid, frequently correct output.

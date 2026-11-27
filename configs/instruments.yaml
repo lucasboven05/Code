@@ -1,0 +1,62 @@
+# Instrument metadata template. `null` = UNKNOWN — must be filled from the owner's MT5 Symbol Specification.
+# Position sizing REFUSES to compute lots while required fields are null (MASTER_SPEC §14).
+schema_version: 1
+instruments:
+  XAUUSD:
+    asset_class: metal_spot_cfd
+    broker_symbol: null
+    digits: null
+    tick_size: null
+    tick_value_account_ccy: null
+    contract_size: null
+    lot_min: null
+    lot_step: null
+    lot_max: null
+    commission_per_lot_round_turn: null
+    typical_spread_price: null          # measured, not assumed; placeholder in research/04 is 0.25 USD (UNVERIFIED)
+    trading_hours_note: null
+    volume_type: null                   # none | tick | exchange | estimated
+    research_proxy_sources: [histdata_XAUUSD_M1]
+    related_futures_context: [GC, MGC]  # context only, NOT substitutes
+  NAS100:
+    asset_class: equity_index_cfd
+    broker_symbol: null                 # US100 / NAS100 / USTEC — owner to confirm
+    digits: null
+    tick_size: null
+    tick_value_account_ccy: null
+    contract_size: null
+    lot_min: null
+    lot_step: null
+    lot_max: null
+    commission_per_lot_round_turn: null
+    typical_spread_price: null          # placeholder in research/04 is 1.5 index points (UNVERIFIED)
+    trading_hours_note: null
+    volume_type: null
+    research_proxy_sources: [histdata_NSXUSD_M1]
+    related_futures_context: [NQ, MNQ]
+  EURUSD:
+    asset_class: fx_spot
+    broker_symbol: null
+    digits: null
+    tick_size: null
+    tick_value_account_ccy: null
+    contract_size: 100000
+    lot_min: null
+    lot_step: null
+    lot_max: null
+    commission_per_lot_round_turn: null
+    typical_spread_price: null          # placeholder in research/04 is 0.8 pip (UNVERIFIED)
+    trading_hours_note: null
+    volume_type: tick                   # FX volume is tick volume, never real volume
+    research_proxy_sources: [histdata_EURUSD_M1]
+    related_futures_context: [6E, M6E]
+account:
+  currency: null
+  initial_equity_research: 10000       # research placeholder only
+risk_defaults:
+  risk_per_trade_pct: 0.25
+  max_daily_loss_pct: 1.0
+  max_open_positions_per_instrument: 1
+  max_trades_per_day: 2
+  pyramiding: false
+  martingale: false
