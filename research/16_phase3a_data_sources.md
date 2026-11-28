@@ -28,3 +28,9 @@ Format: `DateTime` (MM/DD/YYYY HH:MM:SS.mmm, **UTC**) + Bid/Ask OHLC, no volume 
 | EURUSD | FXCM M1 2012–2024 (bulk after EULA confirmation) | OANDA practice token (second, independent feed) |
 | XAUUSD | nothing | OANDA practice token, **or** HistData/Dukascopy manual downloads + permission |
 | NAS100 | nothing | same |
+
+## Update after the change of priorities (owner: no new accounts, tokens or purchases; investigate freely accessible data himself-free)
+Rules applied: no account/credential/payment routes (OANDA, HistData-by-form, Dukascopy widget are **parked**); an **unresolved licence moves the provider down** — FXCM's EULA is still unreadable by automated clients and the repository has no LICENSE file (404 ✔), so **FXCM bulk download stays gated**; I accept no legal agreement on the owner's behalf.
+**Freely accessible, no account, explicit permission ✔: Binance Vision spot 1-minute klines** (public bucket, checksums published): `PAXGUSDT` (gold-backed token) 2020-08 → 2026-10 and `EURUSDT` 2020-01 → 2026-10 ✔ listings; licence CC BY-NC-SA 4.0 + Vision Terms §4.1 (personal non-production backtesting research) ✔ (read in the earlier session, research/09). **They are PROXIES, not the CFDs**: crypto venue, 24/7 (weekend trading, no session gaps), quoted in USDT, last-trade klines with **no bid/ask** (a constant ASSUMED spread — XAU 0.25, EURUSD 0.8 pip, UNVERIFIED placeholders — is applied and always swept 1×–3× on top of a standing 1.5×). **No free, accountless source exists for the Nasdaq-100 before 2025** (QQQUSDT starts 2026, inside the reserved period), so Nasdaq has no preliminary quantitative research; only the Pine prototype covers it until the MT5 export arrives.
+Only data before **2025-01-01** is downloaded (the downloader refuses later months, D-058).
+

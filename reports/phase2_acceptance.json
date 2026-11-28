@@ -1,6 +1,6 @@
 {
   "pytest_totals": {
-    "passed": 390,
+    "passed": 402,
     "failed": 0,
     "skipped": 0
   },
@@ -60,6 +60,11 @@
       "failed": 0,
       "skipped": 0
     },
+    "test_pine": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
     "test_placebo_flip": {
       "passed": 15,
       "failed": 0,
@@ -91,7 +96,7 @@
       "skipped": 0
     },
     "test_third_party_data": {
-      "passed": 7,
+      "passed": 10,
       "failed": 0,
       "skipped": 0
     },
@@ -126,7 +131,7 @@
   "criteria": {
     "A1": {
       "pass": true,
-      "evidence": "390 passed, 0 failed, 0 skipped"
+      "evidence": "402 passed, 0 failed, 0 skipped"
     },
     "A2": {
       "pass": true,
@@ -210,9 +215,13 @@
     },
     "A22": {
       "pass": true,
-      "evidence": "7 third-party adapter/guard tests passed; 3A mutants killed 4/4. No third-party performance was computed."
+      "evidence": "10 third-party adapter/guard tests passed; 3A mutants killed 4/4. No third-party performance was computed."
+    },
+    "A23": {
+      "pass": true,
+      "evidence": "9 Pine tests passed (scripts in sync with the shared engine, offline parse, non-repainting/confirmed-bar lint, lint self-test). Compile status in TradingView: UNVERIFIED."
     }
   },
   "phase2_internal_pass": true,
-  "elapsed_s": 939.4
+  "elapsed_s": 1228.0
 }

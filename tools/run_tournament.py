@@ -33,7 +33,7 @@ def git_commit():
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--exports", help="folder produced by tools/mt5_export (contains raw/ and share_safe/) — Phase 3B, source mt5")
-    ap.add_argument("--source", default="mt5", choices=["mt5", "fxcm", "oanda"], help="mt5 = FundingPips export (Phase 3B); fxcm/oanda = third-party feeds (Phase 3A, PRELIMINARY)")
+    ap.add_argument("--source", default="mt5", choices=["mt5", "fxcm", "oanda", "binance"], help="mt5 = FundingPips export (Phase 3B); fxcm/oanda = third-party feeds (Phase 3A, PRELIMINARY)")
     ap.add_argument("--data-dir", default="", help="raw folder for --source fxcm/oanda (default data/raw/fxcm_candles or data/raw/oanda)")
     ap.add_argument("--cutoff", default="", help="use no data at/after this UTC date (default for third-party sources: 2025-01-01 = the RESERVED shared holdout period, D-058)")
     ap.add_argument("--spread-base", type=float, default=0.0, help="standing spread multiplier (default 1.5 for third-party sources, 1.0 for mt5)")
@@ -71,11 +71,11 @@ def main(argv=None):
         ap.error("--exports is required for --source mt5 (or use --selftest)")
     sym = dict(ASSET_SYMBOL)
     sym.update(dict(x.split("=") for x in a.symbols.split(",") if x))
-    default_assets = {"mt5": list(ASSET_SYMBOL), "fxcm": ["EURUSD"], "oanda": ["XAUUSD", "NAS100", "EURUSD"]}[a.source]
+    default_assets = {"mt5": list(ASSET_SYMBOL), "fxcm": ["EURUSD"], "oanda": ["XAUUSD", "NAS100", "EURUSD"], "binance": ["XAUUSD", "EURUSD"]}[a.source]
     want = [x for x in (a.assets.split(",") if a.assets else default_assets) if x]
     cutoff = a.cutoff or ("2025-01-01" if third else "")
     spread_base = a.spread_base or (1.5 if third else 1.0)
-    label = "PRELIMINARY — NOT FUNDINGPIPS VALIDATED" if third else ""
+    label = ("PRELIMINARY — PROXY FEED (crypto-venue token, not the CFD) — NOT FUNDINGPIPS VALIDATED" if a.source == "binance" else "PRELIMINARY — NOT FUNDINGPIPS VALIDATED") if third else ""
     data, reps = {}, {}
     for asset in want:
         print(f"loading {asset} from {a.source} ...")
@@ -85,6 +85,12 @@ def main(argv=None):
         elif a.source == "fxcm":
             from data.ingest_fxcm import load_fxcm_candles
             bars, qc = load_fxcm_candles(a.data_dir or ROOT / "data" / "raw" / "fxcm_candles", asset)
+        elif a.source == "binance":
+            from data.ingest_binance_klines import load_binance_klines
+            proxy = {"XAUUSD": ("PAXGUSDT", 0.01, 0.25), "EURUSD": ("EURUSDT", 0.0001, 0.00008)}[asset]          # (proxy symbol, price step, ASSUMED spread: UNVERIFIED placeholders, research/04)
+            bars, qc = load_binance_klines(Path(a.data_dir or ROOT / "data" / "raw" / "third_party" / "binance_vision" / "spot") / proxy[0], asset, proxy[1], proxy[2], "ny7")
+            qc.setdefault("first_utc", __import__("datetime").datetime.fromtimestamp(int(bars.t[0]), __import__("datetime").timezone.utc).isoformat())
+            qc.setdefault("last_utc", __import__("datetime").datetime.fromtimestamp(int(bars.t[-1]), __import__("datetime").timezone.utc).isoformat())
         else:
             from data.ingest_oanda import INSTRUMENT, POINT, load_oanda_candles
             bars, qc = load_oanda_candles(Path(a.data_dir or ROOT / "data" / "raw" / "oanda") / INSTRUMENT[asset], asset, POINT[asset])

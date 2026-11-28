@@ -53,6 +53,15 @@ def write_leaderboard(out_dir, rows, *, infra: bool, stage: str, label: str = ""
     for r in rows:
         failed = ", ".join(k for k, v in r.get("criteria", {}).items() if not v["pass"])
         L.append(f"| {r['asset']} | {r['family']} | {r['class']} | {r['configs']} | {r['pass_cost_screen']} | {r['wf_blocks']} ({r['blocks_selected']}) | {r['oos_trades']} | {r.get('why') or ('failed: ' + failed if failed else '')} |")
+    swept = [r for r in rows if r.get("spread_sweep")]
+    if swept:
+        mults = sorted({k for r in swept for k in r["spread_sweep"]}, key=float)
+        L += ["", "## Cost sensitivity (walk-forward OOS net expectancy in R at ABSOLUTE spread multiples of the data's spread; commission fixed)", "",
+              "| asset | family | " + " | ".join(f"E @ {m}x" for m in mults) + " | breaks even at |", "|---|---|" + "---|" * (len(mults) + 1)]
+        for r in swept:
+            es = [r["spread_sweep"][m]["E_net_R"] for m in mults]
+            be = next((f"<= {m}x" for m, e in zip(mults, es) if e <= 0), f"> {mults[-1]}x")
+            L.append(f"| {r['asset']} | {r['family']} | " + " | ".join(f"{e:.3f}" for e in es) + f" | {be} |")
     L += ["", "Honest reading: 'RESEARCH ONLY' here means the walk-forward stayed flat or too few trades existed; 'REJECTED' means a pre-registered kill rule fired. "
           "C11 (red-team review) is not marked clean by this runner, so nothing can reach HISTORICALLY VALIDATED before the Phase 7 audit and the one-shot holdout."]
     (out / "leaderboard.md").write_text("\n".join(L), encoding="utf-8")

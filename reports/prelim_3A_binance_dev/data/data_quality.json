@@ -1,0 +1,149 @@
+{
+  "assets": {
+    "XAUUSD": {
+      "symbol": "XAUUSD",
+      "provenance": "THIRD_PARTY_PROXY",
+      "first_utc": "2020-08-28T12:00:00+00:00",
+      "last_utc": "2024-12-31T23:59:00+00:00",
+      "depth_years": 4.344,
+      "rows": 2283136,
+      "approx_coverage_vs_expected_minutes": 1.46,
+      "bars_per_year": {
+        "2020": 180369,
+        "2021": 524607,
+        "2022": 525600,
+        "2023": 525520,
+        "2024": 527040
+      },
+      "spread_points_overall": {
+        "median": 25.0,
+        "p90": 25.0,
+        "p99": 25.0,
+        "zero_share": 0.0
+      },
+      "spread_by_session": {
+        "ASIA": {
+          "bars": 665232,
+          "median_spread_pts": 25.0,
+          "p95_spread_pts": 25.0
+        },
+        "LDN_NY_OVERLAP": {
+          "bars": 190339,
+          "median_spread_pts": 25.0,
+          "p95_spread_pts": 25.0
+        },
+        "LONDON": {
+          "bars": 472635,
+          "median_spread_pts": 25.0,
+          "p95_spread_pts": 25.0
+        },
+        "NY_PM": {
+          "bars": 425490,
+          "median_spread_pts": 25.0,
+          "p95_spread_pts": 25.0
+        },
+        "OTHER": {
+          "bars": 148710,
+          "median_spread_pts": 25.0,
+          "p95_spread_pts": 25.0
+        },
+        "ROLLOVER": {
+          "bars": 190440,
+          "median_spread_pts": 25.0,
+          "p95_spread_pts": 25.0
+        },
+        "US_OPEN": {
+          "bars": 190290,
+          "median_spread_pts": 25.0,
+          "p95_spread_pts": 25.0
+        }
+      },
+      "gaps_ge_1h": 10,
+      "gaps_ge_36h": 0,
+      "longest_gap_hours": 4.75,
+      "qc": {
+        "rows_clean": 2283136,
+        "spikes_flagged": 4733,
+        "duplicates_dropped": 0
+      },
+      "data_hash": "b278e7a191ac18886be89b9a180ab21e048fe2358258dcf476debd5e829b8688"
+    },
+    "EURUSD": {
+      "symbol": "EURUSD",
+      "provenance": "THIRD_PARTY_PROXY",
+      "first_utc": "2020-01-03T08:00:00+00:00",
+      "last_utc": "2024-12-31T23:59:00+00:00",
+      "depth_years": 4.996,
+      "rows": 2625194,
+      "approx_coverage_vs_expected_minutes": 1.46,
+      "bars_per_year": {
+        "2020": 522427,
+        "2021": 524607,
+        "2022": 525600,
+        "2023": 525520,
+        "2024": 527040
+      },
+      "spread_points_overall": {
+        "median": 0.8,
+        "p90": 0.8,
+        "p99": 0.8,
+        "zero_share": 0.0
+      },
+      "spread_by_session": {
+        "ASIA": {
+          "bars": 764772,
+          "median_spread_pts": 0.8,
+          "p95_spread_pts": 0.8
+        },
+        "LDN_NY_OVERLAP": {
+          "bars": 218779,
+          "median_spread_pts": 0.8,
+          "p95_spread_pts": 0.8
+        },
+        "LONDON": {
+          "bars": 543493,
+          "median_spread_pts": 0.8,
+          "p95_spread_pts": 0.8
+        },
+        "NY_PM": {
+          "bars": 489090,
+          "median_spread_pts": 0.8,
+          "p95_spread_pts": 0.8
+        },
+        "OTHER": {
+          "bars": 171330,
+          "median_spread_pts": 0.8,
+          "p95_spread_pts": 0.8
+        },
+        "ROLLOVER": {
+          "bars": 219000,
+          "median_spread_pts": 0.8,
+          "p95_spread_pts": 0.8
+        },
+        "US_OPEN": {
+          "bars": 218730,
+          "median_spread_pts": 0.8,
+          "p95_spread_pts": 0.8
+        }
+      },
+      "gaps_ge_1h": 15,
+      "gaps_ge_36h": 0,
+      "longest_gap_hours": 5.92,
+      "qc": {
+        "rows_clean": 2625194,
+        "spikes_flagged": 5949,
+        "duplicates_dropped": 0
+      },
+      "data_hash": "1b9f7ab80c024fb87e2ed36d2bfb3551e9b3a9beba302d60a6fff11be19af238"
+    }
+  },
+  "common": {
+    "common_start": "2020-08-28T12:00:00+00:00",
+    "common_end": "2024-12-31T23:59:00+00:00",
+    "common_depth_years": 4.344,
+    "per_asset_depth_years": {
+      "XAUUSD": 4.344,
+      "EURUSD": 4.996
+    }
+  }
+}

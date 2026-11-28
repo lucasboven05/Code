@@ -49,6 +49,7 @@ FAMILY_PARAMS = {"G": GParams, "H": HParams, "D": DParams, "C": CParams, "E2": E
 WARMUP_S = 35 * DAY
 MIN_CFG_TRADES = 30
 SCREEN_MULT = 2.0
+SPREAD_SWEEP = (1.0, 1.5, 2.0, 3.0)
 
 
 # ------------------------------------------------------------------------------------------------ execution config
@@ -231,6 +232,10 @@ def evaluate_candidate(registry, asset, fam, entries, tr, splits, m1_region, seg
     s15 = oos_under(lambda: exec_cfg(asset, comm, 1.5, ins, spread_base))
     s20 = oos_under(lambda: exec_cfg(asset, comm, 2.0, ins, spread_base))
     flip = oos_under(lambda: exec_cfg(asset, comm, 1.0, ins, spread_base), flip=True)
+    sweep = {}                                       # cost sensitivity: ABSOLUTE spread multiples of the data's spread (not times the standing baseline), commission fixed
+    for mult in SPREAD_SWEEP:
+        t_m = oos_under(lambda mult=mult: exec_cfg(asset, comm, 1.0, ins, mult))
+        sweep[str(mult)] = {"E_net_R": _E(t_m), "PF": _PF(t_m), "n": len(t_m)}
     base_for_pl = base_fam
     pl = matched_placebo_test(base_for_pl, oos, exec_cfg(asset, comm, 1.0, ins, spread_base), n_placebo=placebo_draws, infrastructure_test=infra,
                               windows=windows, force_flat=force_flat_mask(base_for_pl.t_server), reference=f"{asset}-{fam}")
@@ -252,7 +257,7 @@ def evaluate_candidate(registry, asset, fam, entries, tr, splits, m1_region, seg
                 "stress2_pf": ext["stress_double_pf"], "placebo_percentile": pl["candidate_percentile"], "placebo_p": pl["p_value_one_sided"],
                 "trade_count_matched": pl["trade_count_matched"], "flip_E": _E(flip), "beats_flip": ext["beats_flip"], "pbo": pbo, "n_trials": n_trials,
                 "criteria": {k: {"pass": v["pass"], "value": [float(x) if isinstance(x, (int, float, np.floating)) else x for x in (v["value"] if isinstance(v["value"], tuple) else (v["value"],))]} for k, v in cr.items()},
-                "criteria_passed": sum(v["pass"] for v in cr.values()), "criteria_total": len(cr), "provenance": provenance.value, "oos_trades_list": None})
+                "criteria_passed": sum(v["pass"] for v in cr.values()), "criteria_total": len(cr), "provenance": provenance.value, "oos_trades_list": None, "spread_sweep": sweep})
     row["_oos"] = oos
     return row
 

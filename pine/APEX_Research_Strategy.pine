@@ -1,0 +1,650 @@
+//@version=6
+// =====================================================================================================================================
+// EXPERIMENTAL RESEARCH PROTOTYPE - UNVALIDATED. Not financial advice. No edge has been demonstrated: the six setups below are pre-registered
+// research candidates whose Python validation has not run on market data yet. Defaults are ONE pre-registered grid cell each, not tuned values.
+// Compile status in TradingView: UNVERIFIED (generated and parse-checked offline only). Chart data (FXCM/IG) differs from the FundingPips MT5 feed:
+// signals will NOT match MT5 exactly. Manual execution only; no automation, no copying, no account connection.
+// Source of truth: repository pine/src/*.pine, built with pine/build.py.
+// =====================================================================================================================================
+// Commission (Properties tab): XAUUSD 0.025 per unit per side ($5/lot round turn); EURUSD 0.000025; Nasdaq 0. Slippage: set ticks in Properties.
+strategy("APEX Research Strategy [EXPERIMENTAL]", shorttitle = "APEX-S", overlay = true, initial_capital = 10000, default_qty_type = strategy.fixed, default_qty_value = 1, commission_type = strategy.commission.cash_per_contract, commission_value = 0.025, slippage = 0, pyramiding = 0, calc_on_every_tick = false, process_orders_on_close = false, fill_orders_on_standard_ohlc = true, margin_long = 5, margin_short = 5, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
+// ===================================================================================================================
+// APEX shared signal engine (EXPERIMENTAL - NOT VALIDATED). Generated into both the indicator and the strategy by pine/build.py.
+// Candidates H, D1/D2, E2, C, B, A = the six pre-registered Python candidates (research/04). Defaults are ONE pre-registered grid cell each,
+// chosen BEFORE any data - they are NOT tuned and NOT evidence of an edge. Signals are computed from COMPLETED bars only.
+// ===================================================================================================================
+
+// ---------------------------------------------------------------- inputs
+G_SEL = "1 Setup selection"
+setupSel = input.string("H Inside-bar breakout", "Active setup", options=["H Inside-bar breakout", "D1 ORB breakout", "D2 ORB retest", "E2 Z-score mean reversion", "C Compression breakout", "B Sweep + MSS", "A FVG / OB zone retracement"], group=G_SEL, tooltip="Each candidate can be tested on its own. Defaults are pre-registered grid cells, not optimised values. ALL mode shows D1 only for the opening-range family.")
+G_COM = "2 Common"
+atrLen   = input.int(14, "ATR length", minval=2, group=G_COM)
+geoMin   = input.float(0.5, "Min stop distance (x ATR) - cost-aware geometry", minval=0.0, step=0.1, group=G_COM)
+rrInput  = input.float(2.0, "Reward:risk (H, C, B, A) - D uses its own", minval=0.5, step=0.25, group=G_COM)
+G_H = "3 H inside bar"
+hExpiry  = input.int(3, "H: order expiry (bars)", minval=1, group=G_H)
+hHold    = input.int(16, "H: time exit (bars)", minval=1, group=G_H)
+G_D = "4 D opening-range breakout"
+dPreset  = input.string("Auto by symbol", "D: session preset", options=["Auto by symbol", "NAS100 US cash (09:30 New York)", "XAU London (08:00)", "XAU COMEX (08:20 New York)", "EURUSD London (08:00)"], group=G_D)
+dOrMin   = input.int(30, "D: opening-range minutes", options=[15, 30], group=G_D)
+dRR      = input.float(1.5, "D: reward:risk", minval=0.5, step=0.25, group=G_D)
+dWidth   = input.bool(true, "D: width filter 0.25-1.0 x daily ATR", group=G_D)
+dRetest  = input.int(6, "D2: retest window (bars)", minval=1, group=G_D)
+G_E = "5 E2 z-score mean reversion"
+eN       = input.int(48, "E2: lookback n", minval=5, group=G_E)
+eZ       = input.float(2.0, "E2: z threshold", minval=0.5, step=0.25, group=G_E)
+eGate    = input.bool(true, "E2: only when efficiency ratio <= 0.30", group=G_E)
+eStopAtr = input.float(1.5, "E2: stop (x ATR)", minval=0.5, step=0.25, group=G_E)
+eHold    = input.int(24, "E2: time exit (bars)", minval=1, group=G_E)
+eCool    = input.int(8, "E2: cooldown (bars, same direction)", minval=0, group=G_E)
+G_C = "6 C compression"
+cPct     = input.float(30.0, "C: compression percentile (<=)", minval=5.0, maxval=60.0, group=G_C)
+cM       = input.int(8, "C: bars to form the box", minval=3, group=G_C)
+cExpiry  = input.int(24, "C: box expiry (bars)", minval=3, group=G_C)
+cSlope   = input.bool(false, "C: require 1H EMA20 slope to agree", group=G_C)
+cHold    = input.int(24, "C: time exit (bars)", minval=1, group=G_C)
+G_B = "7 B liquidity sweep + MSS"
+bFamily  = input.string("Previous-day high/low", "B: level family", options=["Previous-day high/low", "Asian range", "1H swing (k=3)", "Equal highs/lows"], group=G_B)
+bN       = input.int(3, "B: bars allowed for MSS", minval=1, group=G_B)
+bD       = input.float(0.8, "B: displacement body (x ATR)", minval=0.1, step=0.1, group=G_B)
+bDup     = input.int(12, "B: ignore re-sweep of same level (bars)", minval=0, group=G_B)
+bHold    = input.int(24, "B: time exit (bars)", minval=1, group=G_B)
+G_A = "8 A FVG / order-block zones"
+aType    = input.string("FVG only", "A: zone type", options=["FVG only", "Order block + FVG"], group=G_A)
+aBias    = input.string("4H only", "A: bias requirement", options=["4H only", "4H + no 1H conflict", "None"], group=G_A)
+aGap     = input.float(0.25, "A: min FVG gap (x ATR)", minval=0.05, step=0.05, group=G_A)
+aF       = input.float(0.0, "A: entry offset f (0 = near edge, 0.5 = midpoint)", minval=0.0, maxval=1.0, step=0.5, group=G_A)
+aExpiry  = input.int(24, "A: order expiry (bars)", minval=1, group=G_A)
+aHold    = input.int(32, "A: time exit (bars)", minval=1, group=G_A)
+G_HTF = "9 Higher-timeframe bias"
+tfA      = input.timeframe("240", "Bias timeframe 1", group=G_HTF)
+tfB      = input.timeframe("60", "Bias timeframe 2", group=G_HTF)
+tfC      = input.timeframe("D", "Bias timeframe 3 (context only)", group=G_HTF)
+
+// ---------------------------------------------------------------- shared series (all causal)
+tfMin   = timeframe.in_seconds() / 60.0
+atr14   = ta.atr(atrLen)
+bodyAbs = math.abs(close - open)
+erDen   = math.sum(math.abs(close - close[1]), 30)
+er30    = erDen > 0 ? math.abs(close - close[30]) / erDen : 0.0
+atrPct  = ta.percentrank(atr14, 500)
+tick    = syminfo.mintick
+geo(float dist, float maxA) =>
+    dist >= geoMin * atr14 - 1e-9 * atr14 and (maxA <= 0.0 or dist <= maxA * atr14 + 1e-9 * atr14)
+tgtFrom(int side, float ref, float stp, float rr) =>
+    ref + side * rr * math.abs(ref - stp)
+
+// confirmed pivots (k bars each side): the pivot is KNOWN only k bars later - same convention as the Python research code
+pkHiNew = ta.pivothigh(high, 3, 3)
+pkLoNew = ta.pivotlow(low, 3, 3)
+var float pkHi = na
+var float pkLo = na
+var float pkHi2 = na
+var float pkLo2 = na
+if not na(pkHiNew)
+    pkHi2 := pkHi
+    pkHi := pkHiNew
+if not na(pkLoNew)
+    pkLo2 := pkLo
+    pkLo := pkLoNew
+
+// structure bias (HH+HL = +1, LH+LL = -1) on a higher timeframe, evaluated on its COMPLETED bars only (value of the previous HTF bar)
+f_bias(int k) =>
+    ph = ta.pivothigh(high, k, k)
+    pl = ta.pivotlow(low, k, k)
+    var float h1 = na
+    var float h2 = na
+    var float l1 = na
+    var float l2 = na
+    if not na(ph)
+        h2 := h1
+        h1 := ph
+    if not na(pl)
+        l2 := l1
+        l1 := pl
+    up = h1 > h2 and l1 > l2
+    dn = h1 < h2 and l1 < l2
+    up ? 1 : dn ? -1 : 0
+biasA = request.security(syminfo.tickerid, tfA, f_bias(2)[1], lookahead = barmerge.lookahead_on)
+biasB = request.security(syminfo.tickerid, tfB, f_bias(2)[1], lookahead = barmerge.lookahead_on)
+biasC = request.security(syminfo.tickerid, tfC, f_bias(2)[1], lookahead = barmerge.lookahead_on)
+biasT = f_bias(2)
+f_emaSlope() =>
+    ta.ema(close, 20) - ta.ema(close, 20)[1]
+ema1hSlope = request.security(syminfo.tickerid, "60", f_emaSlope()[1], lookahead = barmerge.lookahead_on)
+atrD  = request.security(syminfo.tickerid, "D", ta.atr(14)[1], lookahead = barmerge.lookahead_on)
+atr15 = request.security(syminfo.tickerid, "15", ta.atr(14)[1], lookahead = barmerge.lookahead_on)
+pdh   = request.security(syminfo.tickerid, "D", high[1], lookahead = barmerge.lookahead_on)
+pdl   = request.security(syminfo.tickerid, "D", low[1], lookahead = barmerge.lookahead_on)
+f_lastPH() =>
+    p = ta.pivothigh(high, 3, 3)
+    var float v = na
+    if not na(p)
+        v := p
+    v
+f_lastPL() =>
+    p = ta.pivotlow(low, 3, 3)
+    var float v = na
+    if not na(p)
+        v := p
+    v
+swH1h = request.security(syminfo.tickerid, "60", f_lastPH()[1], lookahead = barmerge.lookahead_on)
+swL1h = request.security(syminfo.tickerid, "60", f_lastPL()[1], lookahead = barmerge.lookahead_on)
+
+// regime (reporting only - the research uses it for slices, not as a filter, except the E2 efficiency gate)
+trendTxt = er30 >= 0.35 ? "TREND" : er30 <= 0.20 ? "RANGE" : "MIXED"
+volTxt   = na(atrPct) ? "n/a" : atrPct < 33.3 ? "LOW" : atrPct > 66.7 ? "HIGH" : "MID"
+
+// new session day (TradingView daily bar boundary of the symbol)
+newDay = ta.change(time("D")) != 0
+
+// ---------------------------------------------------------------- signal object
+type Sig
+    string name = ""
+    bool armL = false
+    bool armS = false
+    string kind = "MKT"      // MKT = market at next bar open, STOP = breakout stop order, LMT = limit order
+    float pxL = na
+    float stopL = na
+    float tgtL = na
+    float pxS = na
+    float stopS = na
+    float tgtS = na
+    int expiry = 0
+    int hold = 0
+    string why = ""
+    float zTop = na
+    float zBot = na
+    string zKind = ""
+
+sH = Sig.new("H")
+sD = Sig.new("D")
+sE = Sig.new("E2")
+sC = Sig.new("C")
+sB = Sig.new("B")
+sA = Sig.new("A")
+confirmed = barstate.isconfirmed
+
+isAll = setupSel == "ALL (indicator only)"
+onH  = isAll or setupSel == "H Inside-bar breakout"
+onD1 = isAll or setupSel == "D1 ORB breakout"
+onD2 = isAll or setupSel == "D2 ORB retest"
+onE  = isAll or setupSel == "E2 Z-score mean reversion"
+onC  = isAll or setupSel == "C Compression breakout"
+onB  = isAll or setupSel == "B Sweep + MSS"
+onA  = isAll or setupSel == "A FVG / OB zone retracement"
+
+// ================================================================ H - inside-bar breakout (OCO stop orders)
+if onH and confirmed
+    mh = high[1]
+    ml = low[1]
+    inside = high <= mh and low >= ml and close < mh and close > ml
+    if inside and (mh - ml) >= 0.5 * atr14
+        bpx = mh + tick
+        spx = ml - tick
+        if geo(bpx - ml, 2.0) and geo(mh - spx, 2.0)
+            sH.armL := true
+            sH.armS := true
+            sH.kind := "STOP"
+            sH.pxL := bpx
+            sH.stopL := ml
+            sH.tgtL := tgtFrom(1, bpx, ml, rrInput)
+            sH.pxS := spx
+            sH.stopS := mh
+            sH.tgtS := tgtFrom(-1, spx, mh, rrInput)
+            sH.expiry := hExpiry
+            sH.hold := hHold
+            sH.why := "H inside bar: bar[1] range " + str.tostring((mh - ml) / atr14, "#.0#") + " ATR contains this bar. Buy-stop above the mother high / sell-stop below the mother low (one-cancels-other, valid " + str.tostring(hExpiry) + " bars); stop = opposite mother extreme; target " + str.tostring(rrInput) + "R. Minimal-parameter benchmark."
+
+// ================================================================ D - opening range breakout (D1) / breakout-retest (D2)
+dAuto = str.contains(syminfo.ticker, "NAS") or str.contains(syminfo.ticker, "NDX") or str.contains(syminfo.ticker, "US100") ? "NAS" : str.contains(syminfo.ticker, "XAU") ? "XAU" : "EUR"
+dKey = dPreset == "Auto by symbol" ? dAuto : str.contains(dPreset, "NAS100") ? "NAS" : str.contains(dPreset, "COMEX") ? "XAUNY" : str.contains(dPreset, "XAU") ? "XAU" : "EUR"
+dTz = dKey == "NAS" or dKey == "XAUNY" ? "America/New_York" : "Europe/London"
+dStart = dKey == "NAS" ? 570 : dKey == "XAUNY" ? 500 : 480
+dWinEnd = dKey == "NAS" ? 690 : dKey == "XAUNY" ? 680 : 660
+dMod = hour(time, dTz) * 60 + minute(time, dTz)
+dDay = year(time, dTz) * 10000 + month(time, dTz) * 100 + dayofmonth(time, dTz)
+var float orH = na
+var float orL = na
+var bool orSeen = false
+var bool orFin = false
+var bool dDone = false
+var int dBrk = 0
+var int dBrkBar = -1
+var bool dTouched = false
+var bool dDead = false
+if dDay != dDay[1]
+    orH := na
+    orL := na
+    orSeen := false
+    orFin := false
+    dDone := false
+    dBrk := 0
+    dBrkBar := -1
+    dTouched := false
+    dDead := false
+if not orFin and dMod >= dStart and dMod < dStart + dOrMin
+    orH := orSeen ? math.max(orH, high) : high
+    orL := orSeen ? math.min(orL, low) : low
+    orSeen := true
+if not orFin and orSeen and dMod + tfMin >= dStart + dOrMin
+    orFin := true
+if (onD1 or onD2) and confirmed and orFin and not dDone and not na(atr15) and dMod + tfMin < dWinEnd
+    dSide = 0
+    if onD1
+        dSide := close > orH ? 1 : close < orL ? -1 : 0
+    else
+        if dBrk == 0
+            if close > orH
+                dBrk := 1
+                dBrkBar := bar_index
+            else if close < orL
+                dBrk := -1
+                dBrkBar := bar_index
+        else if not dDead
+            bnd = dBrk > 0 ? orH : orL
+            if bar_index - dBrkBar > dRetest
+                dDead := true
+            else
+                if not dTouched and (dBrk > 0 ? low <= bnd : high >= bnd)
+                    dTouched := true
+                if dTouched and (dBrk > 0 ? close > bnd : close < bnd)
+                    dSide := dBrk
+    if dSide != 0
+        dDone := true                                   // at most one trade per session day, whether or not the filters pass
+        okW = not dWidth or (not na(atrD) and (orH - orL) >= 0.25 * atrD and (orH - orL) <= 1.0 * atrD)
+        stp = dSide > 0 ? math.max(orL, close - 2.0 * atr15) : math.min(orH, close + 2.0 * atr15)
+        if okW and geo(math.abs(close - stp), 0.0)
+            sD.kind := "MKT"
+            sD.expiry := 1
+            sD.hold := math.max(1, math.floor((dWinEnd - dMod - tfMin) / tfMin))
+            if dSide > 0
+                sD.armL := true
+                sD.pxL := close
+                sD.stopL := stp
+                sD.tgtL := tgtFrom(1, close, stp, dRR)
+            else
+                sD.armS := true
+                sD.pxS := close
+                sD.stopS := stp
+                sD.tgtS := tgtFrom(-1, close, stp, dRR)
+            sD.why := (onD2 ? "D2 retest: " : "D1 breakout: ") + "first close outside the " + str.tostring(dOrMin) + "-minute opening range (" + str.tostring(orL, format.mintick) + " - " + str.tostring(orH, format.mintick) + ", " + dTz + "), inside the session window. Stop = opposite range bound (capped 2 x 15M ATR); target " + str.tostring(dRR) + "R; exit by the clock at the window end."
+
+// ================================================================ E2 - z-score mean reversion (market entry, frozen SMA target)
+eSma = ta.sma(close, eN)
+eSd = ta.stdev(close, eN)
+eZv = eSd > 0 ? (close - eSma) / eSd : 0.0
+var int eLastL = -100000
+var int eLastS = -100000
+if onE and confirmed and not na(eSma) and eSd > 0 and (not eGate or er30 <= 0.30)
+    eSide = eZv <= -eZ ? 1 : eZv >= eZ ? -1 : 0
+    cool = eSide > 0 ? bar_index - eLastL >= eCool : bar_index - eLastS >= eCool
+    if eSide != 0 and cool
+        stp = close - eSide * eStopAtr * atr14
+        if geo(math.abs(close - stp), 0.0)
+            sE.kind := "MKT"
+            sE.expiry := 1
+            sE.hold := eHold
+            if eSide > 0
+                eLastL := bar_index
+                sE.armL := true
+                sE.pxL := close
+                sE.stopL := stp
+                sE.tgtL := eSma
+            else
+                eLastS := bar_index
+                sE.armS := true
+                sE.pxS := close
+                sE.stopS := stp
+                sE.tgtS := eSma
+            sE.why := "E2 mean reversion: z = " + str.tostring(eZv, "#.0#") + " (|z| >= " + str.tostring(eZ) + ") vs the " + str.tostring(eN) + "-bar mean; efficiency ratio " + str.tostring(er30, "#.00") + (eGate ? " (<= 0.30 gate on)" : " (gate off)") + ". Target = the mean AT SIGNAL TIME (frozen), stop " + str.tostring(eStopAtr) + " ATR, time exit " + str.tostring(eHold) + " bars. Loses in strong trends (negative skew)."
+
+// ================================================================ C - volatility compression -> expansion
+cHiM = ta.highest(high, cM)
+cLoM = ta.lowest(low, cM)
+var int cRun = 0
+var float cBoxH = na
+var float cBoxL = na
+var int cBorn = -1
+if onC and confirmed
+    comp = not na(atrPct) and atrPct <= cPct
+    if not na(cBoxH)
+        if bar_index - cBorn > cExpiry or (not na(atrPct) and atrPct > 60.0)
+            cBoxH := na
+            cBoxL := na
+        else
+            cDir = close > cBoxH + 0.1 * atr14 ? 1 : close < cBoxL - 0.1 * atr14 ? -1 : 0
+            if cDir != 0
+                bh = cBoxH
+                bl = cBoxL
+                cBoxH := na
+                cBoxL := na
+                slopeOk = not cSlope or (not na(ema1hSlope) and ema1hSlope * cDir > 0)
+                stp = cDir > 0 ? math.max(bl, close - 2.0 * atr14) : math.min(bh, close + 2.0 * atr14)
+                if slopeOk and geo(math.abs(close - stp), 2.0)
+                    sC.kind := "MKT"
+                    sC.expiry := 1
+                    sC.hold := cHold
+                    if cDir > 0
+                        sC.armL := true
+                        sC.pxL := close
+                        sC.stopL := stp
+                        sC.tgtL := tgtFrom(1, close, stp, rrInput)
+                    else
+                        sC.armS := true
+                        sC.pxS := close
+                        sC.stopS := stp
+                        sC.tgtS := tgtFrom(-1, close, stp, rrInput)
+                    sC.zTop := bh
+                    sC.zBot := bl
+                    sC.zKind := "box"
+                    sC.why := "C compression: ATR percentile <= " + str.tostring(cPct, "#") + " for " + str.tostring(cM) + " bars formed a tight box (" + str.tostring(bl, format.mintick) + " - " + str.tostring(bh, format.mintick) + "); first close beyond it by 0.1 ATR. Stop = opposite box side (capped 2 ATR), target " + str.tostring(rrInput) + "R" + (cSlope ? "; 1H EMA20 slope agrees." : ".")
+    if na(cBoxH) and not (sC.armL or sC.armS)
+        if comp
+            cRun += 1
+            if cRun >= cM
+                cBoxH := cHiM
+                cBoxL := cLoM
+                cBorn := bar_index
+                cRun := 0
+        else
+            cRun := 0
+
+// ================================================================ B - liquidity sweep + market-structure shift (one setup slot per side in this prototype)
+bAsiaIn = not na(time(timeframe.period, "0000-0700", "UTC"))
+var float asHi = na
+var float asLo = na
+var float asHiDone = na
+var float asLoDone = na
+if bAsiaIn and not bAsiaIn[1]
+    asHi := na
+    asLo := na
+    asHiDone := na
+    asLoDone := na
+if bAsiaIn
+    asHi := na(asHi) ? high : math.max(asHi, high)
+    asLo := na(asLo) ? low : math.min(asLo, low)
+if not bAsiaIn and bAsiaIn[1]
+    asHiDone := asHi
+    asLoDone := asLo
+var float eqHi = na
+var float eqLo = na
+if not na(pkHiNew) and not na(pkHi2) and math.abs(pkHi - pkHi2) <= 0.1 * atr14
+    eqHi := math.max(pkHi, pkHi2)
+if not na(pkLoNew) and not na(pkLo2) and math.abs(pkLo - pkLo2) <= 0.1 * atr14
+    eqLo := math.min(pkLo, pkLo2)
+bFamPd = bFamily == "Previous-day high/low"
+bFamAs = bFamily == "Asian range"
+bFamSw = bFamily == "1H swing (k=3)"
+lvHi = bFamPd ? pdh : bFamAs ? asHiDone : bFamSw ? swH1h : eqHi
+lvLo = bFamPd ? pdl : bFamAs ? asLoDone : bFamSw ? swL1h : eqLo
+// pd / asia levels are complete at the open of their day: use the current value if the previous bar already carried one; pivot-based levels use the previous bar
+bHi = (bFamPd or bFamAs) ? (na(lvHi[1]) ? float(na) : lvHi) : lvHi[1]
+bLo = (bFamPd or bFamAs) ? (na(lvLo[1]) ? float(na) : lvLo) : lvLo[1]
+var bool sShortAct = false
+var int sShortBar = -1
+var float sShortPiv = na
+var float sShortExt = na
+var bool sLongAct = false
+var int sLongBar = -1
+var float sLongPiv = na
+var float sLongExt = na
+var float lastSwpHi = na
+var int lastSwpHiBar = -100000
+var float lastSwpLo = na
+var int lastSwpLoBar = -100000
+if onB and confirmed
+    if sShortAct
+        if bar_index - sShortBar > bN
+            sShortAct := false
+        else
+            sShortExt := math.max(sShortExt, high)
+            if close < sShortPiv and close < open and bodyAbs >= bD * atr14
+                stp = sShortExt + 0.25 * atr14
+                sShortAct := false
+                if geo(math.abs(close - stp), 0.0)
+                    sB.kind := "MKT"
+                    sB.expiry := 1
+                    sB.hold := bHold
+                    sB.armS := true
+                    sB.pxS := close
+                    sB.stopS := stp
+                    sB.tgtS := tgtFrom(-1, close, stp, rrInput)
+                    sB.why := "B sweep + MSS (short): price swept above " + bFamily + " (" + str.tostring(lvHi, format.mintick) + ") and closed back below, then a displacement candle (body " + str.tostring(bodyAbs / atr14, "#.0#") + " ATR) closed below the last swing low " + str.tostring(sShortPiv, format.mintick) + ". Stop = sweep extreme + 0.25 ATR, target " + str.tostring(rrInput) + "R."
+    if sLongAct
+        if bar_index - sLongBar > bN
+            sLongAct := false
+        else
+            sLongExt := math.min(sLongExt, low)
+            if close > sLongPiv and close > open and bodyAbs >= bD * atr14
+                stp = sLongExt - 0.25 * atr14
+                sLongAct := false
+                if geo(math.abs(close - stp), 0.0) and not sB.armS
+                    sB.kind := "MKT"
+                    sB.expiry := 1
+                    sB.hold := bHold
+                    sB.armL := true
+                    sB.pxL := close
+                    sB.stopL := stp
+                    sB.tgtL := tgtFrom(1, close, stp, rrInput)
+                    sB.why := "B sweep + MSS (long): price swept below " + bFamily + " (" + str.tostring(lvLo, format.mintick) + ") and closed back above, then a displacement candle (body " + str.tostring(bodyAbs / atr14, "#.0#") + " ATR) closed above the last swing high " + str.tostring(sLongPiv, format.mintick) + ". Stop = sweep extreme - 0.25 ATR, target " + str.tostring(rrInput) + "R."
+    if not na(bHi) and high > bHi and close < bHi and not na(pkLo) and not sShortAct
+        if not (lastSwpHi == bHi and bar_index - lastSwpHiBar <= bDup)
+            lastSwpHi := bHi
+            lastSwpHiBar := bar_index
+            sShortAct := true
+            sShortBar := bar_index
+            sShortPiv := pkLo
+            sShortExt := high
+    if not na(bLo) and low < bLo and close > bLo and not na(pkHi) and not sLongAct
+        if not (lastSwpLo == bLo and bar_index - lastSwpLoBar <= bDup)
+            lastSwpLo := bLo
+            lastSwpLoBar := bar_index
+            sLongAct := true
+            sLongBar := bar_index
+            sLongPiv := pkHi
+            sLongExt := low
+
+// ================================================================ A - FVG / order-block zone retracement (limit orders)
+var int lastBullFvg = -100000
+var int lastBearFvg = -100000
+aAtr = atr14
+bullFvg = low > high[2] and (low - high[2]) >= aGap * aAtr and math.abs(close[1] - open[1]) >= 1.0 * aAtr and close[1] > close[2]
+bearFvg = high < low[2] and (low[2] - high) >= aGap * aAtr and math.abs(close[1] - open[1]) >= 1.0 * aAtr and close[1] < close[2]
+if confirmed and bullFvg
+    lastBullFvg := bar_index
+if confirmed and bearFvg
+    lastBearFvg := bar_index
+bosUp = not na(pkHi[1]) and close > pkHi[1] and close[1] <= pkHi[1]
+bosDn = not na(pkLo[1]) and close < pkLo[1] and close[1] >= pkLo[1]
+if onA and confirmed
+    zSide = 0
+    zBot = float(na)
+    zTop = float(na)
+    zKind = ""
+    if aType == "FVG only"
+        if bullFvg
+            zSide := 1
+            zBot := high[2]
+            zTop := low
+            zKind := "FVG"
+        else if bearFvg
+            zSide := -1
+            zBot := high
+            zTop := low[2]
+            zKind := "FVG"
+    else
+        if bosUp and close > open and bodyAbs >= 1.0 * atr14
+            for k = 1 to 8
+                if close[k] < open[k]
+                    if (high[k] - low[k]) <= 1.5 * atr14 and lastBullFvg > bar_index - k
+                        zSide := 1
+                        zBot := low[k]
+                        zTop := high[k]
+                        zKind := "OB+FVG"
+                    break
+        else if bosDn and close < open and bodyAbs >= 1.0 * atr14
+            for k = 1 to 8
+                if close[k] > open[k]
+                    if (high[k] - low[k]) <= 1.5 * atr14 and lastBearFvg > bar_index - k
+                        zSide := -1
+                        zBot := low[k]
+                        zTop := high[k]
+                        zKind := "OB+FVG"
+                    break
+    biasOk = zSide != 0 and (aBias == "None" or (biasA == zSide and (aBias == "4H only" or biasB != -biasA)))
+    if zSide != 0 and biasOk
+        wdt = zTop - zBot
+        lim = zSide > 0 ? zTop - aF * wdt : zBot + aF * wdt
+        far = zSide > 0 ? zBot : zTop
+        stp = zSide > 0 ? far - 0.25 * atr14 : far + 0.25 * atr14
+        if geo(math.abs(lim - stp), 0.0)
+            sA.kind := "LMT"
+            sA.expiry := aExpiry
+            sA.hold := aHold
+            sA.zTop := zTop
+            sA.zBot := zBot
+            sA.zKind := zKind
+            if zSide > 0
+                sA.armL := true
+                sA.pxL := lim
+                sA.stopL := stp
+                sA.tgtL := tgtFrom(1, lim, stp, rrInput)
+            else
+                sA.armS := true
+                sA.pxS := lim
+                sA.stopS := stp
+                sA.tgtS := tgtFrom(-1, lim, stp, rrInput)
+            sA.why := "A " + zKind + " zone (" + str.tostring(zBot, format.mintick) + " - " + str.tostring(zTop, format.mintick) + ") created at this close, aligned with the " + tfA + " structure bias (" + (biasA > 0 ? "up" : biasA < 0 ? "down" : "none") + "). Limit " + (zSide > 0 ? "buy" : "sell") + " at " + str.tostring(lim, format.mintick) + " (offset f=" + str.tostring(aF) + "), valid " + str.tostring(aExpiry) + " bars; cancel if a bar closes beyond the far edge or structure breaks the other way. Stop = far edge +/- 0.25 ATR, target " + str.tostring(rrInput) + "R."
+
+// collect the enabled signal objects
+array<Sig> sigs = array.new<Sig>()
+if onH
+    sigs.push(sH)
+if onD1 or onD2
+    sigs.push(sD)
+if onE
+    sigs.push(sE)
+if onC
+    sigs.push(sC)
+if onB
+    sigs.push(sB)
+if onA
+    sigs.push(sA)
+
+// ===================================================================================================================
+// Risk management (shared). FundingPips figures are the PUBLISHED 2-Step Standard rules (research/14): daily loss 5% of the HIGHER of balance and
+// equity at the start of the day, overall floor 10% of the initial size (static), touching = breach. Internal safeguards are our own.
+// ===================================================================================================================
+G_RISK = "10 Risk management / FundingPips"
+riskPct   = input.float(0.25, "Risk per trade (% of balance, research default 0.25, hard cap 1.0)", minval=0.05, maxval=1.0, step=0.05, group=G_RISK)
+acctInit  = input.float(10000.0, "Initial account size", minval=1.0, group=G_RISK)
+dailyPct  = input.float(5.0, "FundingPips daily loss limit %", minval=0.5, group=G_RISK)
+floorPct  = input.float(10.0, "FundingPips overall loss limit % (static)", minval=1.0, group=G_RISK)
+intStopPct = input.float(1.0, "Internal daily stop % of initial (blocks NEW entries; reviewed default 1.0, not 3.0)", minval=0.25, group=G_RISK)
+maxTradesDay = input.int(2, "Max trades per day (research default 2)", minval=1, group=G_RISK)
+contractIn = input.float(0.0, "Contract size per lot (0 = auto: XAU 100, EUR 100000, NAS 20)", minval=0.0, group=G_RISK)
+lotMin    = input.float(0.01, "Minimum lot", minval=0.001, group=G_RISK)
+lotStep   = input.float(0.01, "Lot step", minval=0.001, group=G_RISK)
+cs = contractIn > 0.0 ? contractIn : str.contains(syminfo.ticker, "XAU") ? 100.0 : str.contains(syminfo.ticker, "EUR") ? 100000.0 : 20.0
+f_lots(float entry, float stp, float riskUsd) =>
+    dist = math.abs(entry - stp)
+    raw = dist > 0 and riskUsd > 0 ? riskUsd / (dist * cs) : 0.0
+    math.floor(raw / lotStep) * lotStep
+nyMin   = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+nyDow   = dayofweek(time, "America/New_York")
+inRoll  = nyMin >= 990 and nyMin < 1110                                  // 16:30-18:30 New York: illiquid rollover, our own no-entry rule
+weekendNear = nyDow == dayofweek.friday and nyMin >= 960                 // last hour before the Friday close
+sundayOpen  = nyDow == dayofweek.sunday and nyMin < 1050                 // first 30 minutes after the weekly re-open
+
+// ===================================================================================================================
+// STRATEGY EXECUTION (EXPERIMENTAL). Orders are placed on CONFIRMED bars; market orders fill at the next bar open (process_orders_on_close = false).
+// TradingView's Strategy Tester uses the chart's OHLC with an assumed intrabar path: same-bar stop/target ordering and fills can differ from the Python
+// engine (which resolves with M1 data / stop-first). Set Properties > Commission and Slippage to your symbol (see header). Results here are NOT validation.
+// ===================================================================================================================
+G_STR = "11 Strategy execution"
+useForceFlat = input.bool(true, "Force flat from 16:25 New York (matches the research rule)", group=G_STR)
+banRoll = input.bool(false, "Also forbid new entries 16:30-18:30 New York (conduct rule; not in the Python research)", group=G_STR)
+
+var int tradesDay = 0
+var float dayStartEquity = strategy.initial_capital
+if newDay
+    tradesDay := 0
+    dayStartEquity := strategy.equity
+dayLossS = math.max(0.0, dayStartEquity - strategy.equity)
+intBlocked = dayLossS >= intStopPct / 100.0 * strategy.initial_capital
+flatWindow = useForceFlat and nyMin >= 985 and nyMin < 1020
+gatesOk = not intBlocked and tradesDay < maxTradesDay and not flatWindow and not (banRoll and inRoll)
+
+var int entryBar = -1
+var int holdBars = 0
+var int pendBar = -1
+var int pendExpiry = 0
+var int pendHold = 0
+var bool pendA = false
+var float pendFarL = na
+var float pendFarS = na
+var bool pendD = false
+
+posNow = strategy.position_size != 0
+posPrev = strategy.position_size[1] != 0
+if posNow and not posPrev
+    entryBar := bar_index
+    holdBars := pendHold
+    tradesDay += 1
+    pendBar := -1
+pendOpen = pendBar >= 0 and not posNow
+
+// cancel stale / invalidated pending orders
+if pendOpen
+    farBroken = pendA and ((not na(pendFarL) and close < pendFarL) or (not na(pendFarS) and close > pendFarS))
+    structBroken = pendA and ((not na(pendFarL) and bosDn) or (not na(pendFarS) and bosUp))
+    if bar_index - pendBar >= pendExpiry or farBroken or structBroken or flatWindow
+        strategy.cancel_all()
+        pendBar := -1
+
+// place new orders (flat, nothing pending, gates open)
+if confirmed and not posNow and pendBar < 0 and gatesOk and sigs.size() > 0
+    placed = false
+    for s in sigs
+        if not placed and (s.armL or s.armS)
+            qtyL = s.armL ? f_lots(s.pxL, s.stopL, riskPct / 100.0 * strategy.equity) * cs : 0.0
+            qtyS = s.armS ? f_lots(s.pxS, s.stopS, riskPct / 100.0 * strategy.equity) * cs : 0.0
+            okL = s.armL and qtyL >= lotMin * cs
+            okS = s.armS and qtyS >= lotMin * cs
+            if okL or okS
+                placed := true
+                pendBar := bar_index
+                pendExpiry := math.max(s.expiry, 1)
+                pendHold := s.hold
+                pendA := s.name == "A"
+                pendD := s.name == "D"
+                pendFarL := okL and s.name == "A" ? s.stopL + 0.25 * atr14 : float(na)
+                pendFarS := okS and s.name == "A" ? s.stopS - 0.25 * atr14 : float(na)
+                if okL
+                    if s.kind == "STOP"
+                        strategy.entry(s.name + "-L", strategy.long, qty = qtyL, stop = s.pxL, oca_name = s.name + "-oco", oca_type = strategy.oca.cancel, comment = s.name + " long", alert_message = "APEX-EXPERIMENTAL " + s.name + " long stop entry")
+                    else if s.kind == "LMT"
+                        strategy.entry(s.name + "-L", strategy.long, qty = qtyL, limit = s.pxL, comment = s.name + " long", alert_message = "APEX-EXPERIMENTAL " + s.name + " long limit entry")
+                    else
+                        strategy.entry(s.name + "-L", strategy.long, qty = qtyL, comment = s.name + " long", alert_message = "APEX-EXPERIMENTAL " + s.name + " long market")
+                    strategy.exit("x-" + s.name + "-L", s.name + "-L", stop = s.stopL, limit = s.tgtL, comment_loss = "stop", comment_profit = "target")
+                if okS
+                    if s.kind == "STOP"
+                        strategy.entry(s.name + "-S", strategy.short, qty = qtyS, stop = s.pxS, oca_name = s.name + "-oco", oca_type = strategy.oca.cancel, comment = s.name + " short", alert_message = "APEX-EXPERIMENTAL " + s.name + " short stop entry")
+                    else if s.kind == "LMT"
+                        strategy.entry(s.name + "-S", strategy.short, qty = qtyS, limit = s.pxS, comment = s.name + " short", alert_message = "APEX-EXPERIMENTAL " + s.name + " short limit entry")
+                    else
+                        strategy.entry(s.name + "-S", strategy.short, qty = qtyS, comment = s.name + " short", alert_message = "APEX-EXPERIMENTAL " + s.name + " short market")
+                    strategy.exit("x-" + s.name + "-S", s.name + "-S", stop = s.stopS, limit = s.tgtS, comment_loss = "stop", comment_profit = "target")
+
+// time exits, clock exit for the opening-range family, force flat
+if posNow
+    timeUp = holdBars > 0 and bar_index - entryBar >= holdBars
+    windowUp = pendD and dMod + tfMin >= dWinEnd
+    if timeUp
+        strategy.close_all(comment = "time exit")
+    else if windowUp
+        strategy.close_all(comment = "window end")
+    else if flatWindow
+        strategy.close_all(comment = "force flat")

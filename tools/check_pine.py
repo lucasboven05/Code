@@ -1,0 +1,85 @@
+"""Offline checks for the generated Pine scripts. THIS IS NOT A TRADINGVIEW COMPILE (project rule 9): it parses the source with pynescript (syntax only,
+no type checking) and enforces project lint rules (non-repainting, confirmed-bar gating, labelling). Exit code 0 = parse + lint clean."""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FILES = ("pine/APEX_Research_Indicator.pine", "pine/APEX_Research_Strategy.pine")
+
+
+def lint(text: str, kind: str) -> list[str]:
+    errs = []
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "//@version=6":
+        errs.append("first line must be //@version=6")
+    for pat, why in ((r"//@version=5", "v5 header"), (r"\bvarip\b", "varip (intrabar state) is not allowed"), (r"(?<![\w.])security\(", "legacy security() call"),
+                     (r"calc_on_every_tick\s*=\s*true", "calc_on_every_tick=true repaints"), (r"process_orders_on_close\s*=\s*true", "process_orders_on_close=true"),
+                     (r"barmerge\.lookahead_on(?!.*\[1\])", None)):
+        pass
+    # every request.security: explicit lookahead; lookahead_on only together with a [1] shifted expression (previous COMPLETED higher-timeframe bar)
+    for i, l in enumerate(lines, 1):
+        if "request.security(" in l:
+            if "lookahead" not in l:
+                errs.append(f"line {i}: request.security without explicit lookahead")
+            if "lookahead_on" in l and not re.search(r"\)\s*\[1\]\s*,\s*lookahead", l) and not re.search(r"\w\[1\]\s*,\s*lookahead", l):
+                errs.append(f"line {i}: lookahead_on without a [1]-shifted expression (repaint risk)")
+        for pat, why in ((r"//@version=5", "v5 header"), (r"\bvarip\b", "varip is not allowed"), (r"(?<![\w.])security\(", "legacy security() call"),
+                         (r"calc_on_every_tick\s*=\s*true", "calc_on_every_tick=true"), (r"process_orders_on_close\s*=\s*true", "process_orders_on_close=true")):
+            if re.search(pat, l):
+                errs.append(f"line {i}: {why}")
+    # every setup block that can arm a signal is gated by the confirmed bar
+    for i, l in enumerate(lines, 1):
+        nxt = lines[i].strip() if i < len(lines) else ""
+        if re.match(r"if on[A-Z0-9]|if \(onD1 or onD2\)", l) and "confirmed" not in l and not nxt.startswith("sigs.push"):
+            errs.append(f"line {i}: setup block not gated by the confirmed bar: {l.strip()}")
+    # ta.* calls must run on every bar: flag calls nested inside top-level if/for blocks (function bodies are fine)
+    top = ""
+    for i, l in enumerate(lines, 1):
+        if l and not l[0].isspace() and not l.startswith("//"):
+            top = l
+        if l.startswith((" ", "\t")) and re.search(r"\bta\.\w+\(", l) and re.match(r"(if|for|while)\b", top) and not l.strip().startswith("//"):
+            errs.append(f"line {i}: ta.* call inside a conditional block (inconsistent series): {l.strip()[:70]}")
+    t = text
+    if "EXPERIMENTAL" not in lines[1] + "".join(lines[:12]) or "UNVALIDATED" not in "".join(lines[:12]):
+        errs.append("header must say EXPERIMENTAL / UNVALIDATED")
+    if kind == "indicator":
+        if not re.search(r'indicator\("APEX Research Indicator \[EXPERIMENTAL\]"', t):
+            errs.append("indicator title must carry [EXPERIMENTAL]")
+        if "alertcondition(" not in t or "alert(" not in t:
+            errs.append("alerts missing")
+        if "if barstate.islast and showDash" not in t:
+            errs.append("dashboards missing")
+    else:
+        if not re.search(r'strategy\("APEX Research Strategy \[EXPERIMENTAL\]"', t):
+            errs.append("strategy title must carry [EXPERIMENTAL]")
+        if "if confirmed and not posNow and pendBar < 0 and gatesOk" not in t:
+            errs.append("strategy order placement must be gated by the confirmed bar and risk gates")
+        if "strategy.entry(" in t and "strategy.exit(" not in t:
+            errs.append("entries without exits")
+    for name in ("H Inside-bar breakout", "D1 ORB breakout", "D2 ORB retest", "E2 Z-score mean reversion", "C Compression breakout", "B Sweep + MSS", "A FVG / OB zone retracement"):
+        if name not in t:
+            errs.append(f"setup option missing: {name}")
+    if kind == "strategy" and "ALL (indicator only)" in t.split("setupSel =")[1].split("\n")[0]:
+        errs.append("strategy must not offer the ALL option")
+    return errs
+
+
+def main():
+    from pynescript.ast import parse
+    bad = 0
+    for f in FILES:
+        text = (ROOT / f).read_text(encoding="utf-8")
+        try:
+            parse(text)
+            print(f, "parse OK (syntax only)")
+        except Exception as e:  # noqa: BLE001
+            print(f, "PARSE FAILED:", str(e)[:300]); bad += 1; continue
+        for e in lint(text, "indicator" if "Indicator" in f else "strategy"):
+            print("  LINT:", e); bad += 1
+    print("NOT a TradingView compile: paste into the Pine Editor to confirm compilation." if not bad else f"{bad} problem(s)")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

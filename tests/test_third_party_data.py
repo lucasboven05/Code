@@ -139,3 +139,62 @@ def test_funding_odds_are_refused_for_third_party_feeds(tmp_path):
         evaluate_challenge_policy(reg, family="G", strategy_name="x", asset_label="EURUSD", ctrades=[], specs={}, rules=ChallengeRules(), bpd=288,
                                   source="walk_forward_oos", provenance=Provenance.THIRD_PARTY_PROXY, segment="development")
     assert reg.rows() == []
+
+
+def _kline_zip(path, rows):
+    import io
+    import zipfile
+    buf = io.StringIO()
+    buf.write("open_time,open,high,low,close,volume,close_time,quote_volume,count,taker_buy_volume,taker_buy_quote_volume,ignore\n")
+    for t, o, h, l, c in rows:
+        buf.write(f"{t * 1000},{o},{h},{l},{c},10,{t * 1000 + 59999},1,1,1,1,0\n")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr(path.stem + ".csv", buf.getvalue())
+
+
+def test_binance_proxy_loader_applies_an_assumed_spread_and_the_ny_clock(tmp_path):
+    from data.ingest_binance_klines import load_binance_klines
+    t0 = int(pd.Timestamp("2024-01-02 10:00", tz="UTC").timestamp())
+    _kline_zip(tmp_path / "PAXGUSDT" / "PAXGUSDT-1m-2024-01.zip", [(t0 + 60 * k, 2000 + k, 2001 + k, 1999 + k, 2000.5 + k) for k in range(40)])
+    b, rep = load_binance_klines(tmp_path / "PAXGUSDT", "XAUUSD", 0.01, assumed_spread=0.25, server_clock="ny7")
+    assert (b.spread == 0.25).all() and (b.spread_max == 0.25).all() and b.t_server[0] - b.t[0] == 7200 and b.provenance is Provenance.THIRD_PARTY_PROXY
+    assert "ASSUMED" in b.meta["spread_data"] and "UNVERIFIED" in b.meta["spread_data"]
+    b0, _ = load_binance_klines(tmp_path / "PAXGUSDT", "XAUUSD", 0.01)
+    assert (b0.spread == 0).all() and b0.t_server[0] == b0.t[0]                                    # defaults unchanged (existing behaviour)
+
+
+def test_binance_fetch_tool_refuses_the_reserved_period_verifies_checksums_and_writes_a_manifest(tmp_path):
+    import hashlib
+    import importlib.util
+    import sys
+    saved = list(sys.path)
+    spec = importlib.util.spec_from_file_location("fb", "tools/fetch_binance_vision.py")
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    sys.path[:] = saved
+    common = ["--symbols", "PAXGUSDT", "--from", "2020-08", "--out", str(tmp_path / "raw"), "--manifest", str(tmp_path / "man.json"), "--pause", "0"]
+    assert m.main(common + ["--to", "2025-01"], opener=lambda u: b"x") == 2                       # the reserved holdout period is never downloaded
+    z = b"zipbytes"
+
+    def good(u):
+        return hashlib.sha256(z).hexdigest().encode() + b"  file" if u.endswith("CHECKSUM") else z
+    assert m.main(common + ["--to", "2020-09"], opener=good) == 0
+    man = json.loads((tmp_path / "man.json").read_text())
+    assert man["n_files"] == 2 and "PROXIES" in man["instruments"] and man["attribution"] == "Binance Vision"
+    bad = lambda u: b"0" * 64 + b"  f" if u.endswith("CHECKSUM") else z
+    with pytest.raises(RuntimeError):
+        m.main(common[:-4] + ["--out", str(tmp_path / "raw2"), "--pause", "0", "--to", "2020-08"], opener=bad)
+
+
+def test_binance_spot_files_without_a_header_row_load_correctly(tmp_path):
+    import io
+    import zipfile
+    from data.ingest_binance_klines import load_binance_klines
+    t0 = int(pd.Timestamp("2022-03-01 00:00", tz="UTC").timestamp())
+    body = "".join(f"{(t0 + 60 * k) * 1000},{2000 + k},{2001 + k},{1999 + k},{2000.5 + k},10,{(t0 + 60 * k) * 1000 + 59999},1,1,1,1,0\n" for k in range(40))
+    p = tmp_path / "PAXGUSDT" / "PAXGUSDT-1m-2022-03.zip"
+    p.parent.mkdir(parents=True)
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("PAXGUSDT-1m-2022-03.csv", body)                                          # spot style: no header
+    b, rep = load_binance_klines(tmp_path / "PAXGUSDT", "XAUUSD", 0.01, assumed_spread=0.25)
+    assert len(b) == 40 and b.t[0] == t0 and b.o[0] == 2000.0 and b.c[-1] == pytest.approx(2039.5)

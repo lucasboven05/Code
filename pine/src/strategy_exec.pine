@@ -1,0 +1,92 @@
+
+// ===================================================================================================================
+// STRATEGY EXECUTION (EXPERIMENTAL). Orders are placed on CONFIRMED bars; market orders fill at the next bar open (process_orders_on_close = false).
+// TradingView's Strategy Tester uses the chart's OHLC with an assumed intrabar path: same-bar stop/target ordering and fills can differ from the Python
+// engine (which resolves with M1 data / stop-first). Set Properties > Commission and Slippage to your symbol (see header). Results here are NOT validation.
+// ===================================================================================================================
+G_STR = "11 Strategy execution"
+useForceFlat = input.bool(true, "Force flat from 16:25 New York (matches the research rule)", group=G_STR)
+banRoll = input.bool(false, "Also forbid new entries 16:30-18:30 New York (conduct rule; not in the Python research)", group=G_STR)
+
+var int tradesDay = 0
+var float dayStartEquity = strategy.initial_capital
+if newDay
+    tradesDay := 0
+    dayStartEquity := strategy.equity
+dayLossS = math.max(0.0, dayStartEquity - strategy.equity)
+intBlocked = dayLossS >= intStopPct / 100.0 * strategy.initial_capital
+flatWindow = useForceFlat and nyMin >= 985 and nyMin < 1020
+gatesOk = not intBlocked and tradesDay < maxTradesDay and not flatWindow and not (banRoll and inRoll)
+
+var int entryBar = -1
+var int holdBars = 0
+var int pendBar = -1
+var int pendExpiry = 0
+var int pendHold = 0
+var bool pendA = false
+var float pendFarL = na
+var float pendFarS = na
+var bool pendD = false
+
+posNow = strategy.position_size != 0
+posPrev = strategy.position_size[1] != 0
+if posNow and not posPrev
+    entryBar := bar_index
+    holdBars := pendHold
+    tradesDay += 1
+    pendBar := -1
+pendOpen = pendBar >= 0 and not posNow
+
+// cancel stale / invalidated pending orders
+if pendOpen
+    farBroken = pendA and ((not na(pendFarL) and close < pendFarL) or (not na(pendFarS) and close > pendFarS))
+    structBroken = pendA and ((not na(pendFarL) and bosDn) or (not na(pendFarS) and bosUp))
+    if bar_index - pendBar >= pendExpiry or farBroken or structBroken or flatWindow
+        strategy.cancel_all()
+        pendBar := -1
+
+// place new orders (flat, nothing pending, gates open)
+if confirmed and not posNow and pendBar < 0 and gatesOk and sigs.size() > 0
+    placed = false
+    for s in sigs
+        if not placed and (s.armL or s.armS)
+            qtyL = s.armL ? f_lots(s.pxL, s.stopL, riskPct / 100.0 * strategy.equity) * cs : 0.0
+            qtyS = s.armS ? f_lots(s.pxS, s.stopS, riskPct / 100.0 * strategy.equity) * cs : 0.0
+            okL = s.armL and qtyL >= lotMin * cs
+            okS = s.armS and qtyS >= lotMin * cs
+            if okL or okS
+                placed := true
+                pendBar := bar_index
+                pendExpiry := math.max(s.expiry, 1)
+                pendHold := s.hold
+                pendA := s.name == "A"
+                pendD := s.name == "D"
+                pendFarL := okL and s.name == "A" ? s.stopL + 0.25 * atr14 : float(na)
+                pendFarS := okS and s.name == "A" ? s.stopS - 0.25 * atr14 : float(na)
+                if okL
+                    if s.kind == "STOP"
+                        strategy.entry(s.name + "-L", strategy.long, qty = qtyL, stop = s.pxL, oca_name = s.name + "-oco", oca_type = strategy.oca.cancel, comment = s.name + " long", alert_message = "APEX-EXPERIMENTAL " + s.name + " long stop entry")
+                    else if s.kind == "LMT"
+                        strategy.entry(s.name + "-L", strategy.long, qty = qtyL, limit = s.pxL, comment = s.name + " long", alert_message = "APEX-EXPERIMENTAL " + s.name + " long limit entry")
+                    else
+                        strategy.entry(s.name + "-L", strategy.long, qty = qtyL, comment = s.name + " long", alert_message = "APEX-EXPERIMENTAL " + s.name + " long market")
+                    strategy.exit("x-" + s.name + "-L", s.name + "-L", stop = s.stopL, limit = s.tgtL, comment_loss = "stop", comment_profit = "target")
+                if okS
+                    if s.kind == "STOP"
+                        strategy.entry(s.name + "-S", strategy.short, qty = qtyS, stop = s.pxS, oca_name = s.name + "-oco", oca_type = strategy.oca.cancel, comment = s.name + " short", alert_message = "APEX-EXPERIMENTAL " + s.name + " short stop entry")
+                    else if s.kind == "LMT"
+                        strategy.entry(s.name + "-S", strategy.short, qty = qtyS, limit = s.pxS, comment = s.name + " short", alert_message = "APEX-EXPERIMENTAL " + s.name + " short limit entry")
+                    else
+                        strategy.entry(s.name + "-S", strategy.short, qty = qtyS, comment = s.name + " short", alert_message = "APEX-EXPERIMENTAL " + s.name + " short market")
+                    strategy.exit("x-" + s.name + "-S", s.name + "-S", stop = s.stopS, limit = s.tgtS, comment_loss = "stop", comment_profit = "target")
+
+// time exits, clock exit for the opening-range family, force flat
+if posNow
+    timeUp = holdBars > 0 and bar_index - entryBar >= holdBars
+    windowUp = pendD and dMod + tfMin >= dWinEnd
+    if timeUp
+        strategy.close_all(comment = "time exit")
+    else if windowUp
+        strategy.close_all(comment = "window end")
+    else if flatWindow
+        strategy.close_all(comment = "force flat")

@@ -1,0 +1,474 @@
+{
+ "provider": "Binance Vision (data.binance.vision), spot monthly 1m klines",
+ "licence": "CC BY-NC-SA 4.0 + Binance Vision Terms (section 4.1 personal non-production research)",
+ "attribution": "Binance Vision",
+ "instruments": "crypto-venue PROXIES (PAXGUSDT = gold-backed token, EURUSDT = EUR/USDT): NOT the CFDs; 24/7; last-trade, no bid/ask",
+ "range": [
+  "2020-01",
+  "2024-12"
+ ],
+ "n_files": 113,
+ "missing": [
+  "PAXGUSDT-1m-2020-01.zip",
+  "PAXGUSDT-1m-2020-02.zip",
+  "PAXGUSDT-1m-2020-03.zip",
+  "PAXGUSDT-1m-2020-04.zip",
+  "PAXGUSDT-1m-2020-05.zip",
+  "PAXGUSDT-1m-2020-06.zip",
+  "PAXGUSDT-1m-2020-07.zip"
+ ],
+ "files": {
+  "PAXGUSDT-1m-2020-08.zip": {
+   "sha256": "2621afefe59d83a7121a0b2ebd9654a807372affce4d4b2c8590bb919613021c",
+   "bytes": 68377
+  },
+  "PAXGUSDT-1m-2020-09.zip": {
+   "sha256": "cc258c9d7318fdafe7156015839f16b97a5d3c4decae86c410d0e0e748b0d65a",
+   "bytes": 534959
+  },
+  "PAXGUSDT-1m-2020-10.zip": {
+   "sha256": "b6515840d54ca927975734efe12738384fa981642c78ef3f0f0f722611daab2b",
+   "bytes": 513696
+  },
+  "PAXGUSDT-1m-2020-11.zip": {
+   "sha256": "f188f0577b5d567bd44b7a61b68e75b1b5e6efe59c52af032bc33587261c6a56",
+   "bytes": 814752
+  },
+  "PAXGUSDT-1m-2020-12.zip": {
+   "sha256": "7aaba722abdb3bf59de9ffe52a9109e350a826969a0c643a701aaaf94afe6592",
+   "bytes": 906968
+  },
+  "PAXGUSDT-1m-2021-01.zip": {
+   "sha256": "fc9b9bd4d8f3c7eec0b39ba50fab9791fa36409afe1542eeb12d6701b933f1dc",
+   "bytes": 1353398
+  },
+  "PAXGUSDT-1m-2021-02.zip": {
+   "sha256": "2057188a35b5f900cea47bce3c896f6ff8b113ab77901ff1db600d1dbc527b45",
+   "bytes": 1532005
+  },
+  "PAXGUSDT-1m-2021-03.zip": {
+   "sha256": "eb1214aef891d95d366dcd2e49ffefa9e63ee19e8a3a0888b27b52bf1c667985",
+   "bytes": 1423146
+  },
+  "PAXGUSDT-1m-2021-04.zip": {
+   "sha256": "ee0afa2c19c76af9c330e192a4c62f57e98a9591f46bdebc3660b4ef0803fa5c",
+   "bytes": 1414446
+  },
+  "PAXGUSDT-1m-2021-05.zip": {
+   "sha256": "382377267517d887094407caff9c7fbd999f3527cfb461fa5d6f95dedd3e95b6",
+   "bytes": 1592124
+  },
+  "PAXGUSDT-1m-2021-06.zip": {
+   "sha256": "77eedbcdce822f0b8a98a6623b96da74259c3e65e75ab680288269219b695722",
+   "bytes": 1366663
+  },
+  "PAXGUSDT-1m-2021-07.zip": {
+   "sha256": "57f4883d5e3ef9fbd47955bd18266d6fe26e4a5b1ad18e6f9bbc95371a524e26",
+   "bytes": 1175928
+  },
+  "PAXGUSDT-1m-2021-08.zip": {
+   "sha256": "aa44e2f47560cb2ba1b10bd747ccdaa30def41845d73e055d7d3d9d76b7ca71c",
+   "bytes": 1198258
+  },
+  "PAXGUSDT-1m-2021-09.zip": {
+   "sha256": "e99213812e730e06282c0404386dfc18026ab8e3cccab60ce8cf7f64d0141a21",
+   "bytes": 920433
+  },
+  "PAXGUSDT-1m-2021-10.zip": {
+   "sha256": "1392164e9d109749517bbb45f30411c4c3a73c6205692298e7987eb7739be365",
+   "bytes": 825101
+  },
+  "PAXGUSDT-1m-2021-11.zip": {
+   "sha256": "560af575f5cf1c9e483fe9c8a9c3194dd5b82433b56801d3cba3151829b2d29c",
+   "bytes": 852751
+  },
+  "PAXGUSDT-1m-2021-12.zip": {
+   "sha256": "58071509bc1809c9ac07abe70da4ce509613a323834f25c72dbe5204ed2c15e1",
+   "bytes": 846680
+  },
+  "PAXGUSDT-1m-2022-01.zip": {
+   "sha256": "76828a5edab485ae00ea46cd9cf93ee9ecea56b4c27effeb611bc0aa9e26dca5",
+   "bytes": 838934
+  },
+  "PAXGUSDT-1m-2022-02.zip": {
+   "sha256": "fd2499a71293b95e29271f324094c309c5cf7396d259b4b8e47303d909f576da",
+   "bytes": 948329
+  },
+  "PAXGUSDT-1m-2022-03.zip": {
+   "sha256": "3ba19944abce3525b54597fcad74632b8dae58625c4e42f1bd82a8229b3b50c9",
+   "bytes": 1079845
+  },
+  "PAXGUSDT-1m-2022-04.zip": {
+   "sha256": "454cde099646645f0e10d041ecbbf58e1c26ea8493c43bf7c99a8f03867bc5ac",
+   "bytes": 898072
+  },
+  "PAXGUSDT-1m-2022-05.zip": {
+   "sha256": "73fa063e0a397d3febeb2aed14ae53a015cf63f577c05ae08eeff67b119a4fae",
+   "bytes": 934654
+  },
+  "PAXGUSDT-1m-2022-06.zip": {
+   "sha256": "81f85f58a6e39cc0d137f342e6839c6257416bf1800074aed88523cde7a2aab1",
+   "bytes": 844712
+  },
+  "PAXGUSDT-1m-2022-07.zip": {
+   "sha256": "85af18bda566bf3104258681d19ae982b8475d46d50aaaa9d98adf2b5098f1a9",
+   "bytes": 825965
+  },
+  "PAXGUSDT-1m-2022-08.zip": {
+   "sha256": "340587807a90a8e32c3a108e9d9f93c7eac2bbea26eb73fe9610ce31043071ea",
+   "bytes": 787157
+  },
+  "PAXGUSDT-1m-2022-09.zip": {
+   "sha256": "19685333f9d239f5325a4423b5829fc1db53c2621b95fe198fd457c6bf74ff84",
+   "bytes": 753288
+  },
+  "PAXGUSDT-1m-2022-10.zip": {
+   "sha256": "7f7f2973b442a4be087810e1349184c1099729e75af93ce6354d50e40fbeab4f",
+   "bytes": 680149
+  },
+  "PAXGUSDT-1m-2022-11.zip": {
+   "sha256": "0afc0c5e30125c87ed24845d7a74d6903bdda533ecead7a82b6cea8c05533e9d",
+   "bytes": 868697
+  },
+  "PAXGUSDT-1m-2022-12.zip": {
+   "sha256": "c0352da9c59bbe969581f1b7403b38f213e813487b93d1d6a50d99c0fb8ca67b",
+   "bytes": 701188
+  },
+  "PAXGUSDT-1m-2023-01.zip": {
+   "sha256": "a8912c54279e56ff77e95c27853f5e98d88c2c9fa8625f4bdbbc5b791fbe6df3",
+   "bytes": 799665
+  },
+  "PAXGUSDT-1m-2023-02.zip": {
+   "sha256": "12dbd3b115825cacf1aabb0cace154236c2ae1fa80f2d74416b141617954a1e7",
+   "bytes": 741275
+  },
+  "PAXGUSDT-1m-2023-03.zip": {
+   "sha256": "11584ded1740d1c3444aeb3b325bdb8dba68235ac81674d59e3baba0cb396b8f",
+   "bytes": 973049
+  },
+  "PAXGUSDT-1m-2023-04.zip": {
+   "sha256": "39c3221d1ae847c15811cbeda5fb164e99964efed39d2decfb67618876345d11",
+   "bytes": 871936
+  },
+  "PAXGUSDT-1m-2023-05.zip": {
+   "sha256": "59e746f34257f4523479d73c766ee85e562aeb580c6977e697b474caefda9a6f",
+   "bytes": 825009
+  },
+  "PAXGUSDT-1m-2023-06.zip": {
+   "sha256": "dc30bf696b074169f4bf2e07c1f5f19549e6f31bdffb7a5017543bc4a1228eba",
+   "bytes": 805224
+  },
+  "PAXGUSDT-1m-2023-07.zip": {
+   "sha256": "95c818a27516ead900791789368600f04ef99708a37b94483d3c8350387459b8",
+   "bytes": 769130
+  },
+  "PAXGUSDT-1m-2023-08.zip": {
+   "sha256": "120880005f1a9d87ca48b6ab2166a1688e441dc59316e88cd4893ffda4294bed",
+   "bytes": 720019
+  },
+  "PAXGUSDT-1m-2023-09.zip": {
+   "sha256": "718124cc043558f3d00cdef5a6e5e61d2d82b6dea7a78b358d39667ad699ad8d",
+   "bytes": 646637
+  },
+  "PAXGUSDT-1m-2023-10.zip": {
+   "sha256": "df521dee940e5df5a25d5bd0e6b4bd550cf09b44fd7d1ec0747e600e3f038935",
+   "bytes": 870313
+  },
+  "PAXGUSDT-1m-2023-11.zip": {
+   "sha256": "e76c9dcde37b9786a4511658873c40f93cdf92900bf0679125810d074b8af466",
+   "bytes": 858947
+  },
+  "PAXGUSDT-1m-2023-12.zip": {
+   "sha256": "6a7d615505181fda6095f6ccb1b20e6958179b06f6fddcf53826e132690daf9f",
+   "bytes": 947022
+  },
+  "PAXGUSDT-1m-2024-01.zip": {
+   "sha256": "84d790dda546070e4be0fbcc02e7751c2339c7d35ba91bfa1ad0f4f19aa7dcdc",
+   "bytes": 879711
+  },
+  "PAXGUSDT-1m-2024-02.zip": {
+   "sha256": "8728c8b936d07a92cca930462945b7c3d410a624e02832ee72d440798a84599d",
+   "bytes": 816745
+  },
+  "PAXGUSDT-1m-2024-03.zip": {
+   "sha256": "a4f4ee7e0207c722e4a3cf3ccc4b5c6cde46849aeb1c434258a42acc4a8ecf0e",
+   "bytes": 1078486
+  },
+  "PAXGUSDT-1m-2024-04.zip": {
+   "sha256": "76ee2db636e7d818c74c5a5cfde2e3da615ab9050e7c14e5c587b81cfbedacf9",
+   "bytes": 1134535
+  },
+  "PAXGUSDT-1m-2024-05.zip": {
+   "sha256": "774c4fc55a4e595f98c4379fa5cdd5e74151a29a1abd9d65e60ecf2aa74c1691",
+   "bytes": 1013726
+  },
+  "PAXGUSDT-1m-2024-06.zip": {
+   "sha256": "74f5a506689e91efc53811e608a69b715c962f7ec8078569c0dfac26ede2aef8",
+   "bytes": 901628
+  },
+  "PAXGUSDT-1m-2024-07.zip": {
+   "sha256": "f6a89e5e8ffb9509a9e5e2c020a51dc4f3d0bee3b5b49fdfcaa8187ecba1b2e2",
+   "bytes": 921699
+  },
+  "PAXGUSDT-1m-2024-08.zip": {
+   "sha256": "93d4255700ba8be2eec224e7806a28179926e42e9b26ddb6e851ee93cdc8886b",
+   "bytes": 992152
+  },
+  "PAXGUSDT-1m-2024-09.zip": {
+   "sha256": "55389ec9433f2927e730d191f43bf2951d08277c597332476669a26e57b0bb78",
+   "bytes": 935111
+  },
+  "PAXGUSDT-1m-2024-10.zip": {
+   "sha256": "58d18c4f709dfbde5183f93da86bb2191b4c37ff03475f9628690cf9e93a3f7c",
+   "bytes": 1103713
+  },
+  "PAXGUSDT-1m-2024-11.zip": {
+   "sha256": "22d077d730932ede190ad708cfcbd3962d6a8e272d0883950384461fb703f6cc",
+   "bytes": 1156176
+  },
+  "PAXGUSDT-1m-2024-12.zip": {
+   "sha256": "f9bc08020c4f9d3c9926627201e68b55d90a6fea01fd17dedd52ea78e696d5a7",
+   "bytes": 1137556
+  },
+  "EURUSDT-1m-2020-01.zip": {
+   "sha256": "717bef3ab8784b86b124643dc25aed6a6143e641932a56b0f37f06a9fa7e829c",
+   "bytes": 358790
+  },
+  "EURUSDT-1m-2020-02.zip": {
+   "sha256": "98d1b645bac9d752feb6112096a33f6d5ba2595e0bc553b1aea137ca79c616bc",
+   "bytes": 429489
+  },
+  "EURUSDT-1m-2020-03.zip": {
+   "sha256": "5150e0912a036761d2db33f8ea47e8d31e1c30acb50bcf2baa2530c6cf87c062",
+   "bytes": 621040
+  },
+  "EURUSDT-1m-2020-04.zip": {
+   "sha256": "ffdc3d1362581db2a7d15a1f86e7118e89491b34a0817655b1c9330d0136185c",
+   "bytes": 573428
+  },
+  "EURUSDT-1m-2020-05.zip": {
+   "sha256": "c4391198471add07a153dab366cd17a6b91af5dcab24b77ec920c5df7af13b48",
+   "bytes": 701051
+  },
+  "EURUSDT-1m-2020-06.zip": {
+   "sha256": "15589732437b62800e39b6e20415a711c0491c80f0eb3c3ef65a6b46fa70c5e4",
+   "bytes": 620442
+  },
+  "EURUSDT-1m-2020-07.zip": {
+   "sha256": "052f7db4c48af5e6030bee16703e3f147a95e81956e18ad204850de2d187b6d7",
+   "bytes": 774361
+  },
+  "EURUSDT-1m-2020-08.zip": {
+   "sha256": "6788c501604598516cfe3ab446f0956feaf56325c4b38456cc3a50589cf3128d",
+   "bytes": 1024310
+  },
+  "EURUSDT-1m-2020-09.zip": {
+   "sha256": "57e51b8bb56e494015235bac6c74d5571d5d5d8f01b5caeeaabb3ec3a4bbeae1",
+   "bytes": 984279
+  },
+  "EURUSDT-1m-2020-10.zip": {
+   "sha256": "9a82618399700c7c613554910fcf283c263bc9d7025478edce95776a5f562f61",
+   "bytes": 1013884
+  },
+  "EURUSDT-1m-2020-11.zip": {
+   "sha256": "2316fa1770e0de76a20bfd66b86be0ffdb78210d354fc6fe57de154cf1d7e7a0",
+   "bytes": 1484200
+  },
+  "EURUSDT-1m-2020-12.zip": {
+   "sha256": "117697f6dd20c88863b04720f94bf7f52eb8999f28d0a1a7bdfdf26b20281ff8",
+   "bytes": 1628428
+  },
+  "EURUSDT-1m-2021-01.zip": {
+   "sha256": "76340abe3050aa249fc4b12ea75d741d23e3e2ab249c53ebbdb13a4ac7178e2e",
+   "bytes": 1754627
+  },
+  "EURUSDT-1m-2021-02.zip": {
+   "sha256": "06259b29562efa014a94a14127e3df9acd8e8cbc4ef637616c10d7db7f37cecc",
+   "bytes": 1594877
+  },
+  "EURUSDT-1m-2021-03.zip": {
+   "sha256": "62231310772137e554c39a2a853db7c37d1134f39e62998c8a9eabc897942871",
+   "bytes": 1753848
+  },
+  "EURUSDT-1m-2021-04.zip": {
+   "sha256": "0a1e2bee355084a48cb1d55dce0f3f608a364b9cae8800d646c4ac0b2a478bd1",
+   "bytes": 1687579
+  },
+  "EURUSDT-1m-2021-05.zip": {
+   "sha256": "1d88f5d27df0f0a602365c41d3eac78c61f2587cfad2e4896b822accdcf4e819",
+   "bytes": 1760906
+  },
+  "EURUSDT-1m-2021-06.zip": {
+   "sha256": "f7fb623e45ec6725e1ed35bcab0a89a0c413a36a187c9fffe18166a9b39a2f87",
+   "bytes": 1597951
+  },
+  "EURUSDT-1m-2021-07.zip": {
+   "sha256": "457d9f23bd1d9a4ab2a931dff58e175c43447d4c892cb7dccefc73d34258fc91",
+   "bytes": 1647557
+  },
+  "EURUSDT-1m-2021-08.zip": {
+   "sha256": "e0423b3cb426429e629a541759cdc1d0dc4d3debc415c8a7b3128562974fb514",
+   "bytes": 1609999
+  },
+  "EURUSDT-1m-2021-09.zip": {
+   "sha256": "bf7d0d90af6aeb9990074b310ae424e43fb273c45807632da2b98cca7630467f",
+   "bytes": 1278641
+  },
+  "EURUSDT-1m-2021-10.zip": {
+   "sha256": "14912caad2a5f2ff59e4e1a148f4aa04be9d3707689005e1ecac8014d3ca6d5e",
+   "bytes": 1338638
+  },
+  "EURUSDT-1m-2021-11.zip": {
+   "sha256": "78848ff178233909ff1c52986b571c8a9c17d4302fa428bf01296a4437beaa99",
+   "bytes": 1319183
+  },
+  "EURUSDT-1m-2021-12.zip": {
+   "sha256": "dc86e3d6c87050f83a9a3751295468c6d2dd69f1c45758b5e05922e2c025b81e",
+   "bytes": 1332842
+  },
+  "EURUSDT-1m-2022-01.zip": {
+   "sha256": "c9bc5909132116aa4be30c8ffcfe92d53d3c93cc18bc3a8300ccf56a3cc080b1",
+   "bytes": 1331361
+  },
+  "EURUSDT-1m-2022-02.zip": {
+   "sha256": "efd16e0811977add0409325da2ba70871c57ab7bf5014881e8d1210002bb9953",
+   "bytes": 1197655
+  },
+  "EURUSDT-1m-2022-03.zip": {
+   "sha256": "deb92985fc63f7f13ccfb1a26392968585061c28efd52b8271fb6371584ca4d3",
+   "bytes": 1357310
+  },
+  "EURUSDT-1m-2022-04.zip": {
+   "sha256": "0f5caf30cd357737f427e88ec2f0ec26e71a178c234060213dd2e65a0b2a7365",
+   "bytes": 1315790
+  },
+  "EURUSDT-1m-2022-05.zip": {
+   "sha256": "1052bdde7f8660b5f6b0f367874322ba09c36e51731cd25432b0837ff615f3c0",
+   "bytes": 1370592
+  },
+  "EURUSDT-1m-2022-06.zip": {
+   "sha256": "ebfaea1fef16476c2300852f4f8ed4ea7a1d248758c417bde3712e291d6cc6f1",
+   "bytes": 1412508
+  },
+  "EURUSDT-1m-2022-07.zip": {
+   "sha256": "7a96407f4821ef38abbcdcbc09fc071257d4b99538074e7c0fbf6a799da9010a",
+   "bytes": 1507192
+  },
+  "EURUSDT-1m-2022-08.zip": {
+   "sha256": "0b3f3c5efc12c7a1d60117b83208f353a203f3a717b137fc1ed19f9d6c2ae50a",
+   "bytes": 1493838
+  },
+  "EURUSDT-1m-2022-09.zip": {
+   "sha256": "571fb4c9da8e22861482390d855b90d1a91dff80b07e9253bbec468485f52ee4",
+   "bytes": 1456565
+  },
+  "EURUSDT-1m-2022-10.zip": {
+   "sha256": "08ca70011d54ba20801a66c412f3e31e864f7f55c3af51aa3870c88387c163a5",
+   "bytes": 1479920
+  },
+  "EURUSDT-1m-2022-11.zip": {
+   "sha256": "4844a8e1d5ac76700b805b45ab8164c0912f1f125dacc4117bf5a71d3874b052",
+   "bytes": 1482667
+  },
+  "EURUSDT-1m-2022-12.zip": {
+   "sha256": "40c29454b9437c2300e3b7e7f458e6ab35a79d1dc955e2f2eaa753147d1c5100",
+   "bytes": 1448284
+  },
+  "EURUSDT-1m-2023-01.zip": {
+   "sha256": "c2dc633904f88a875fd68e438f149ccd8c97f19173c276710642d62a99e4b7b1",
+   "bytes": 1467482
+  },
+  "EURUSDT-1m-2023-02.zip": {
+   "sha256": "46e5c31f8a4598ee2c3842e6385aa28e0de75b2e4d7958d9c829199dcf6fc421",
+   "bytes": 1346335
+  },
+  "EURUSDT-1m-2023-03.zip": {
+   "sha256": "a741ca5a565b78cf158d2b72e6fd76cc012b23fd629a36ec1eabb5886ffa71aa",
+   "bytes": 1520875
+  },
+  "EURUSDT-1m-2023-04.zip": {
+   "sha256": "4de90303bbdc04598023d7dc343b992409f637425e22a70be984720c503746f5",
+   "bytes": 1440184
+  },
+  "EURUSDT-1m-2023-05.zip": {
+   "sha256": "b5d07d1c3b827286e5a63ddf9d50606a98a34f67dd5ccf45da9e1e8ab5a44d76",
+   "bytes": 1464552
+  },
+  "EURUSDT-1m-2023-06.zip": {
+   "sha256": "34d1bb99ae3b41f378340ffe69bbfe5c156653b1e5589904f484707b2d4e4bda",
+   "bytes": 1386101
+  },
+  "EURUSDT-1m-2023-07.zip": {
+   "sha256": "adaf7debce99720253d9026a285688bc66b8d421c86cf2f1c3d2c92e504464e8",
+   "bytes": 1425036
+  },
+  "EURUSDT-1m-2023-08.zip": {
+   "sha256": "1d23cc7123905877b5f12d58ec7a40f2cc994aea48833e6bd6f695ed644983bc",
+   "bytes": 1451752
+  },
+  "EURUSDT-1m-2023-09.zip": {
+   "sha256": "ce0e919e0a5a1f1dc6c50b7051642069958d36512c975db680907f566a9980d9",
+   "bytes": 1358448
+  },
+  "EURUSDT-1m-2023-10.zip": {
+   "sha256": "4d8719d331568d633092b08f1eb6f94266c7e974a7d56a7b2a0257794e7b84ec",
+   "bytes": 1398379
+  },
+  "EURUSDT-1m-2023-11.zip": {
+   "sha256": "a62bdbab82b2fae4a562f9b5b9685b1e9ec67c5470b60d2ec9448570a248fb92",
+   "bytes": 1384708
+  },
+  "EURUSDT-1m-2023-12.zip": {
+   "sha256": "4733f1492d85dc225ba290031c40362c5251ae17d58f8e9bcb98d2eb92cd6738",
+   "bytes": 1466373
+  },
+  "EURUSDT-1m-2024-01.zip": {
+   "sha256": "cebe64cf13fa01cef0ff7191cde531dc22d0c6224d07d4225036194bd0979ab8",
+   "bytes": 1428482
+  },
+  "EURUSDT-1m-2024-02.zip": {
+   "sha256": "f656b0cf653be91969db01014e618e495c970361e7a3165820986d354a071859",
+   "bytes": 1348341
+  },
+  "EURUSDT-1m-2024-03.zip": {
+   "sha256": "d9daa8aaec4a43a33f38ab7b7c0aee3fec17f6d3ddda19fa6cafc5f931f07d33",
+   "bytes": 1510412
+  },
+  "EURUSDT-1m-2024-04.zip": {
+   "sha256": "b55fc07fa9fb849a11fb28ebda6fd7a5571435dd67ceef7e3b943549755300ef",
+   "bytes": 1409085
+  },
+  "EURUSDT-1m-2024-05.zip": {
+   "sha256": "154955cee7f87bfd0f9bf4a8aab3f8291e3c0f997a2194f12449e5f48597856a",
+   "bytes": 1405225
+  },
+  "EURUSDT-1m-2024-06.zip": {
+   "sha256": "86e5e9d22793bf25ba2be218de14ed7ed76401d97cf6b19f47f1bee9f259cf51",
+   "bytes": 1356754
+  },
+  "EURUSDT-1m-2024-07.zip": {
+   "sha256": "69b2eeb703c908daa4983be7571aa9c68a36a5ea9117001b4a633137762e4d71",
+   "bytes": 1419920
+  },
+  "EURUSDT-1m-2024-08.zip": {
+   "sha256": "5225bb57900f03ed4661641f0b865bdc048cc3c6a8d44731c2eefd1336378523",
+   "bytes": 1431769
+  },
+  "EURUSDT-1m-2024-09.zip": {
+   "sha256": "bd84039402455ce17f6f41c8d2b3ce751944732d66086995f9e1782f3271cd05",
+   "bytes": 1383515
+  },
+  "EURUSDT-1m-2024-10.zip": {
+   "sha256": "d38c81fc3cf4de6a7b26dd8ba255e51c62f1b4c4882f68275cf0370d3c5e8ebb",
+   "bytes": 1467901
+  },
+  "EURUSDT-1m-2024-11.zip": {
+   "sha256": "2ea9c3ed0e76d517ae907b15a0c7795d74e372e8154022bfeb43f1b97dfeccef",
+   "bytes": 1532696
+  },
+  "EURUSDT-1m-2024-12.zip": {
+   "sha256": "6007b9a77b790d3ad3c6cea4fbb6561b5f0bdba79606d937ffd490b594de3539",
+   "bytes": 1553376
+  }
+ }
+}

@@ -45,5 +45,7 @@ Every doc that mentions a feature must use these words, and `research/EVIDENCE_R
 
 - The 429 pre-registered configurations are frozen (`configs/frozen_strategy_grid.lock.yaml`, cut-only; N_trials for DSR is never below 429). The tournament (`tools/run_tournament.py`) is the only sanctioned way to evaluate them: it never opens the holdout, never marks the red-team review clean, and challenge/evaluation simulations never accept `holdout` trades. TradingView symbols are `FXCM:XAUUSD`, `IG:NASDAQ`, `FXCM:EURUSD` (MT5 execution feed differs: measure, never assume parity).
 
+- Pine prototype (`pine/`): generated from one shared engine; signals only on confirmed bars; HTF via the previous completed bar; everything labelled EXPERIMENTAL / UNVALIDATED; never claim it compiles until the owner confirms it compiled in TradingView; never claim Python↔Pine parity (different feeds); no winning strategy is declared without validated evidence. Third-party/proxy data results stay labelled PRELIMINARY and never feed FundingPips odds.
+
 ## Working with the owner
 Beginner trader: explain concepts plainly, make technical decisions yourself and log them in DECISIONS.md, ask only when blocked (data, broker symbols/specs, TradingView plan, permissions). End each phase with the 8-point report in MASTER_SPEC §30. Do not hide incomplete work. Role reviews (RED TEAM etc.) done sequentially by one model are labelled as such, never as independent reviews.

@@ -1,0 +1,25 @@
+
+// ===================================================================================================================
+// Risk management (shared). FundingPips figures are the PUBLISHED 2-Step Standard rules (research/14): daily loss 5% of the HIGHER of balance and
+// equity at the start of the day, overall floor 10% of the initial size (static), touching = breach. Internal safeguards are our own.
+// ===================================================================================================================
+G_RISK = "10 Risk management / FundingPips"
+riskPct   = input.float(0.25, "Risk per trade (% of balance, research default 0.25, hard cap 1.0)", minval=0.05, maxval=1.0, step=0.05, group=G_RISK)
+acctInit  = input.float(10000.0, "Initial account size", minval=1.0, group=G_RISK)
+dailyPct  = input.float(5.0, "FundingPips daily loss limit %", minval=0.5, group=G_RISK)
+floorPct  = input.float(10.0, "FundingPips overall loss limit % (static)", minval=1.0, group=G_RISK)
+intStopPct = input.float(1.0, "Internal daily stop % of initial (blocks NEW entries; reviewed default 1.0, not 3.0)", minval=0.25, group=G_RISK)
+maxTradesDay = input.int(2, "Max trades per day (research default 2)", minval=1, group=G_RISK)
+contractIn = input.float(0.0, "Contract size per lot (0 = auto: XAU 100, EUR 100000, NAS 20)", minval=0.0, group=G_RISK)
+lotMin    = input.float(0.01, "Minimum lot", minval=0.001, group=G_RISK)
+lotStep   = input.float(0.01, "Lot step", minval=0.001, group=G_RISK)
+cs = contractIn > 0.0 ? contractIn : str.contains(syminfo.ticker, "XAU") ? 100.0 : str.contains(syminfo.ticker, "EUR") ? 100000.0 : 20.0
+f_lots(float entry, float stp, float riskUsd) =>
+    dist = math.abs(entry - stp)
+    raw = dist > 0 and riskUsd > 0 ? riskUsd / (dist * cs) : 0.0
+    math.floor(raw / lotStep) * lotStep
+nyMin   = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+nyDow   = dayofweek(time, "America/New_York")
+inRoll  = nyMin >= 990 and nyMin < 1110                                  // 16:30-18:30 New York: illiquid rollover, our own no-entry rule
+weekendNear = nyDow == dayofweek.friday and nyMin >= 960                 // last hour before the Friday close
+sundayOpen  = nyDow == dayofweek.sunday and nyMin < 1050                 // first 30 minutes after the weekly re-open

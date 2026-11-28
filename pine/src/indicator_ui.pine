@@ -1,0 +1,105 @@
+
+// ===================================================================================================================
+// INDICATOR USER INTERFACE (EXPERIMENTAL): labels, levels, zones, explanations, dashboards, alerts. Signals appear ONLY on confirmed bars.
+// ===================================================================================================================
+G_UI = "11 Display / manual account (FundingPips dashboard inputs)"
+showLevels = input.bool(true, "Show entry / stop / target levels", group=G_UI)
+showZones  = input.bool(true, "Show zones / boxes (A, C)", group=G_UI)
+showDash   = input.bool(true, "Show dashboards", group=G_UI)
+curBal     = input.float(10000.0, "Current balance (enter manually)", group=G_UI)
+dayStartBal = input.float(0.0, "Balance at start of today (0 = current balance)", group=G_UI)
+dayStartEq  = input.float(0.0, "Equity at start of today (0 = same as balance)", group=G_UI)
+todayPL    = input.float(0.0, "Today's REALISED P/L", group=G_UI)
+floatPL    = input.float(0.0, "Open FLOATING P/L", group=G_UI)
+tradesToday = input.int(0, "Trades already taken today", minval=0, group=G_UI)
+newsBlackout = input.bool(false, "Manual news blackout is active (do not target news)", group=G_UI)
+
+dsb = dayStartBal > 0.0 ? dayStartBal : curBal
+dse = dayStartEq > 0.0 ? dayStartEq : dsb
+hiRef = math.max(dsb, dse)
+dailyLimit = dailyPct / 100.0 * hiRef
+dayLoss = math.max(0.0, -(todayPL + floatPL))
+dailyRemain = dailyLimit - dayLoss
+floorLvl = acctInit * (1.0 - floorPct / 100.0)
+floorDist = curBal + floatPL - floorLvl
+intRemain = intStopPct / 100.0 * acctInit - dayLoss
+riskUsdNom = riskPct / 100.0 * curBal
+allowedRisk = math.max(0.0, math.min(riskUsdNom, math.min(0.5 * dailyRemain, 0.5 * floorDist)))
+blockTxt = intRemain <= 0.0 ? "BLOCKED: internal daily stop reached" : tradesToday >= maxTradesDay ? "BLOCKED: max trades today" : newsBlackout ? "BLOCKED: news blackout" : inRoll ? "NO ENTRY: rollover 16:30-18:30 NY" : weekendNear ? "NO ENTRY: last hour before weekend close" : sundayOpen ? "NO ENTRY: first 30 min after weekly re-open" : allowedRisk < riskUsdNom ? "REDUCED RISK (safeguard)" : "OK"
+
+var string lastTxt = "no signal yet"
+var string lastWhy = ""
+
+f_draw(Sig s, int side) =>
+    px = side > 0 ? s.pxL : s.pxS
+    stp = side > 0 ? s.stopL : s.stopS
+    tgt = side > 0 ? s.tgtL : s.tgtS
+    lots = f_lots(px, stp, allowedRisk)
+    rr = math.abs(tgt - px) / math.abs(px - stp)
+    sizing = lots >= lotMin ? str.tostring(lots, "#.00") + " lots (risk $" + str.tostring(lots * math.abs(px - stp) * cs, "#.00") + ")" : "NO TRADE (minimum lot would exceed the risk budget)"
+    kindTxt = s.kind == "MKT" ? "market at next open" : s.kind == "STOP" ? "buy/sell-stop order, valid " + str.tostring(s.expiry) + " bars" : "limit order, valid " + str.tostring(s.expiry) + " bars"
+    head = s.name + (side > 0 ? " LONG" : " SHORT") + " [EXPERIMENTAL]"
+    body = head + "\n" + s.why + "\nEntry " + str.tostring(px, format.mintick) + " (" + kindTxt + ")\nStop " + str.tostring(stp, format.mintick) + "  Target " + str.tostring(tgt, format.mintick) + "  R:R " + str.tostring(rr, "#.0#") + "\nSize: " + sizing + "\nTime exit after " + str.tostring(s.hold) + " bars\nFundingPips status: " + blockTxt + "\nBias " + tfA + ": " + (biasA > 0 ? "up" : biasA < 0 ? "down" : "neutral") + " / " + tfB + ": " + (biasB > 0 ? "up" : biasB < 0 ? "down" : "neutral") + " | Regime " + trendTxt + ", vol " + volTxt
+    label.new(bar_index, side > 0 ? low : high, s.name + (side > 0 ? "▲" : "▼"), style = side > 0 ? label.style_label_up : label.style_label_down, color = side > 0 ? color.new(color.teal, 10) : color.new(color.maroon, 10), textcolor = color.white, size = size.small, tooltip = body)
+    if showLevels
+        line.new(bar_index, px, bar_index + math.max(s.expiry, 3), px, color = color.new(color.gray, 20), style = line.style_dashed)
+        line.new(bar_index, stp, bar_index + math.max(s.hold, 3), stp, color = color.new(color.red, 10))
+        line.new(bar_index, tgt, bar_index + math.max(s.hold, 3), tgt, color = color.new(color.green, 10))
+    if showZones and not na(s.zTop)
+        box.new(bar_index - (s.zKind == "box" ? cM : 2), s.zTop, bar_index + math.max(s.expiry, 3), s.zBot, border_color = color.new(color.orange, 20), bgcolor = color.new(color.orange, 88))
+    msg = "APEX-EXPERIMENTAL " + s.name + (side > 0 ? " LONG " : " SHORT ") + syminfo.tickerid + " " + timeframe.period + " | " + kindTxt + " entry " + str.tostring(px, format.mintick) + " stop " + str.tostring(stp, format.mintick) + " target " + str.tostring(tgt, format.mintick) + " | " + sizing + " | " + blockTxt
+    msg
+
+bool longArm = false
+bool shortArm = false
+string alertMsg = ""
+if confirmed and sigs.size() > 0
+    for s in sigs
+        if s.armL
+            longArm := true
+            alertMsg := f_draw(s, 1)
+            lastTxt := alertMsg
+            lastWhy := s.why
+        if s.armS
+            shortArm := true
+            alertMsg := f_draw(s, -1)
+            lastTxt := alertMsg
+            lastWhy := s.why
+if alertMsg != ""
+    alert(alertMsg, alert.freq_once_per_bar_close)
+alertcondition(longArm, "APEX long setup (EXPERIMENTAL)", "APEX-EXPERIMENTAL long setup on {{ticker}} {{interval}} - open the chart for levels and sizing")
+alertcondition(shortArm, "APEX short setup (EXPERIMENTAL)", "APEX-EXPERIMENTAL short setup on {{ticker}} {{interval}} - open the chart for levels and sizing")
+
+// background hint: higher-timeframe bias agreement (reporting only)
+bgcolor(biasA > 0 and biasB >= 0 ? color.new(color.green, 94) : biasA < 0 and biasB <= 0 ? color.new(color.red, 94) : na)
+
+// ---------------------------------------------------------------- dashboards
+var table dash = table.new(position.top_right, 2, 9, border_width = 1, frame_color = color.gray, frame_width = 1)
+var table risk = table.new(position.bottom_right, 2, 12, border_width = 1, frame_color = color.gray, frame_width = 1)
+f_arrow(int b) =>
+    b > 0 ? "▲ up" : b < 0 ? "▼ down" : "– neutral"
+f_row(table t, int r, string a, string b, color c) =>
+    table.cell(t, 0, r, a, text_color = color.white, bgcolor = color.new(color.gray, 40), text_halign = text.align_left, text_size = size.small)
+    table.cell(t, 1, r, b, text_color = color.white, bgcolor = color.new(c, 30), text_halign = text.align_left, text_size = size.small)
+if barstate.islast and showDash
+    f_row(dash, 0, "APEX research", "EXPERIMENTAL - UNVALIDATED", color.orange)
+    f_row(dash, 1, "Active setup", setupSel, color.blue)
+    f_row(dash, 2, "Bias " + tfC + " (context)", f_arrow(biasC), biasC > 0 ? color.green : biasC < 0 ? color.red : color.gray)
+    f_row(dash, 3, "Bias " + tfA, f_arrow(biasA), biasA > 0 ? color.green : biasA < 0 ? color.red : color.gray)
+    f_row(dash, 4, "Bias " + tfB, f_arrow(biasB), biasB > 0 ? color.green : biasB < 0 ? color.red : color.gray)
+    f_row(dash, 5, "Bias chart tf", f_arrow(biasT), biasT > 0 ? color.green : biasT < 0 ? color.red : color.gray)
+    f_row(dash, 6, "Regime", trendTxt + " (ER " + str.tostring(er30, "#.00") + "), vol " + volTxt, color.purple)
+    f_row(dash, 7, "ATR / ATR pct", str.tostring(atr14, format.mintick) + " / " + (na(atrPct) ? "n/a" : str.tostring(atrPct, "#") + "%"), color.gray)
+    f_row(dash, 8, "Last signal", lastWhy == "" ? "none yet" : str.substring(lastWhy, 0, math.min(60, str.length(lastWhy))) + "...", color.teal)
+    f_row(risk, 0, "FundingPips risk (published 2-Step rules)", "manual inputs", color.orange)
+    f_row(risk, 1, "Daily limit (5% of higher of bal/equity)", "$" + str.tostring(dailyLimit, "#.00"), color.blue)
+    f_row(risk, 2, "Today's loss so far", "$" + str.tostring(dayLoss, "#.00"), dayLoss > 0 ? color.red : color.gray)
+    f_row(risk, 3, "Daily room left", "$" + str.tostring(dailyRemain, "#.00"), dailyRemain > 0 ? color.green : color.red)
+    f_row(risk, 4, "Internal stop room (" + str.tostring(intStopPct, "#.##") + "%)", "$" + str.tostring(intRemain, "#.00"), intRemain > 0 ? color.green : color.red)
+    f_row(risk, 5, "Distance to overall floor", "$" + str.tostring(floorDist, "#.00") + " (floor " + str.tostring(floorLvl, "#") + ")", floorDist > 0 ? color.green : color.red)
+    f_row(risk, 6, "Nominal risk / allowed now", "$" + str.tostring(riskUsdNom, "#.00") + " / $" + str.tostring(allowedRisk, "#.00"), color.blue)
+    f_row(risk, 7, "Trades today / max", str.tostring(tradesToday) + " / " + str.tostring(maxTradesDay), tradesToday < maxTradesDay ? color.green : color.red)
+    f_row(risk, 8, "Status", blockTxt, blockTxt == "OK" ? color.green : color.red)
+    f_row(risk, 9, "Contract size (lot)", str.tostring(cs, "#") + " | min lot " + str.tostring(lotMin), color.gray)
+    f_row(risk, 10, "Conduct", "no news targeting; manual MT5 execution only", color.gray)
+    f_row(risk, 11, "Data", "chart feed != your MT5 feed: levels differ slightly", color.gray)

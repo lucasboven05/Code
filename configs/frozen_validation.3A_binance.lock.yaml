@@ -1,0 +1,29 @@
+frozen_utc: '2026-11-28T17:01:19+00:00'
+partition:
+  t_start: 1598616000
+  t_end: 1735603200
+  development:
+  - 1598616000
+  - 1680307200
+  validation:
+  - 1680739200
+  - 1707696000
+  holdout:
+  - 1708128000
+  - 1735603200
+  embargo_s: 432000
+scheme:
+  name: short
+  init_train_months: 18
+  test_months: 3
+  step_months: 3
+  embargo_days: 5
+  max_class: PROMISING BUT UNVALIDATED
+  note: holdout shorter than ~1 year cannot cover several regimes
+  depth_years: 4.344
+data_hash: XAUUSD:b278e7a191ac1888
+code_commit: 58304ee
+criteria_hash: 9380bbcdd26053ccef341e942a06dfcb4c29762bdfaff5d84c3e836323fb4f29
+criteria_files:
+- research/05_validation_methodology.md
+- configs/validation.yaml

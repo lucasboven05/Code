@@ -182,6 +182,9 @@ def test_full_candidate_path_uses_at_least_429_trials_and_never_marks_review_cle
     assert r["n_trials"] >= 429 and r["class"] == "INFRASTRUCTURE ONLY" and r["criteria"]["C11"]["pass"] is False
     for k in ("C1", "C5", "C9", "C10", "C13"):
         assert k in r["criteria"]
+    sw = r["spread_sweep"]
+    assert sorted(sw, key=float) == ["1.0", "1.5", "2.0", "3.0"] and sw["3.0"]["E_net_R"] <= sw["1.0"]["E_net_R"] and sw["1.0"]["n"] >= 5     # cost sensitivity is monotone
+    assert "Cost sensitivity" in (tmp_path / "leaderboard.md").read_text(encoding="utf-8")
     assert (tmp_path / "candidates" / "XAUUSD_G_development" / "report.md").exists()
     assert (tmp_path / "tournament_results.json").exists() and (tmp_path / "leaderboard.csv").exists()
 

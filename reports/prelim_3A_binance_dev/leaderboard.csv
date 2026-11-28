@@ -1,0 +1,15 @@
+asset,family,configs,pass_cost_screen,wf_blocks,blocks_selected,oos_trades,class,why,stage,expectancy_net_R,ci_one_sided_95_lower,pf,n_trades,n_eff,max_dd_R,mc_dd95_R,stress15_E,stress2_pf,placebo_percentile,placebo_p,trade_count_matched,flip_E,beats_flip,pbo,n_trials,criteria_passed,criteria_total,provenance
+XAUUSD,A,64,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,
+XAUUSD,B,32,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,
+XAUUSD,C,8,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,
+XAUUSD,D,24,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,
+XAUUSD,E2,8,6,4,4,152,REJECTED,,development,-0.06014661030367766,-0.22956217403965434,0.8826472002892364,152.0,253.0,18.19357808712103,33.22076645465253,-0.0549144779733333,0.5837553294620497,0.745,0.25870646766169153,False,-0.2976401760346409,True,0.14980574980574982,429.0,4.0,12.0,THIRD_PARTY_PROXY
+XAUUSD,G,9,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,
+XAUUSD,H,2,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,
+EURUSD,A,64,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,
+EURUSD,B,32,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,
+EURUSD,C,8,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,
+EURUSD,D,12,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,
+EURUSD,E2,8,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,
+EURUSD,G,9,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,
+EURUSD,H,2,0,4,0,0,REJECTED,every configuration failed the cost-first screen,development,,,,,,,,,,,,,,,,,,,

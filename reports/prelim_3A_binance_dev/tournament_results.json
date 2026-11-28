@@ -1,0 +1,769 @@
+[
+  {
+    "asset": "XAUUSD",
+    "family": "A",
+    "configs": 64,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  },
+  {
+    "asset": "XAUUSD",
+    "family": "B",
+    "configs": 32,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  },
+  {
+    "asset": "XAUUSD",
+    "family": "C",
+    "configs": 8,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  },
+  {
+    "asset": "XAUUSD",
+    "family": "D",
+    "configs": 24,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  },
+  {
+    "asset": "XAUUSD",
+    "family": "E2",
+    "configs": 8,
+    "pass_cost_screen": 6,
+    "wf_blocks": 4,
+    "blocks_selected": 4,
+    "oos_trades": 152,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": "9aff9339c26ed44b",
+        "nb_pos_frac": 1.0
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": "9aff9339c26ed44b",
+        "nb_pos_frac": 1.0
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": "9aff9339c26ed44b",
+        "nb_pos_frac": 1.0
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": "9aff9339c26ed44b",
+        "nb_pos_frac": 1.0
+      }
+    ],
+    "class": "REJECTED",
+    "expectancy_net_R": -0.06014661030367766,
+    "ci_one_sided_95_lower": -0.22956217403965434,
+    "pf": 0.8826472002892364,
+    "n_trades": 152,
+    "n_eff": 253.0,
+    "max_dd_R": 18.19357808712103,
+    "mc_dd95_R": 33.22076645465253,
+    "stress15_E": -0.0549144779733333,
+    "stress2_pf": 0.5837553294620497,
+    "placebo_percentile": 0.745,
+    "placebo_p": 0.25870646766169153,
+    "trade_count_matched": false,
+    "flip_E": -0.2976401760346409,
+    "beats_flip": true,
+    "pbo": 0.14980574980574982,
+    "n_trials": 429,
+    "criteria": {
+      "C1": {
+        "pass": false,
+        "value": [
+          -0.22956217403965434
+        ]
+      },
+      "C2": {
+        "pass": false,
+        "value": [
+          0.8826472002892364
+        ]
+      },
+      "C3": {
+        "pass": true,
+        "value": [
+          152.0,
+          253.0
+        ]
+      },
+      "C4": {
+        "pass": true,
+        "value": [
+          18.19357808712103,
+          33.22076645465253
+        ]
+      },
+      "C5": {
+        "pass": false,
+        "value": [
+          -0.0549144779733333,
+          0.5837553294620497
+        ]
+      },
+      "C6": {
+        "pass": false,
+        "value": [
+          -0.14072193504601183,
+          0.734467402660039
+        ]
+      },
+      "C7": {
+        "pass": false,
+        "value": [
+          3.0,
+          0.3333333333333333,
+          1.0
+        ]
+      },
+      "C8": {
+        "pass": true,
+        "value": [
+          1.0
+        ]
+      },
+      "C9": {
+        "pass": false,
+        "value": [
+          0.00016160273977061657,
+          0.14980574980574982
+        ]
+      },
+      "C10": {
+        "pass": false,
+        "value": [
+          0.25870646766169153,
+          1.0
+        ]
+      },
+      "C11": {
+        "pass": false,
+        "value": [
+          1.0,
+          0.0
+        ]
+      },
+      "C13": {
+        "pass": true,
+        "value": [
+          1.0
+        ]
+      }
+    },
+    "criteria_passed": 4,
+    "criteria_total": 12,
+    "provenance": "THIRD_PARTY_PROXY",
+    "spread_sweep": {
+      "1.0": {
+        "E_net_R": -0.018219088120160497,
+        "PF": 0.9650567954049318,
+        "n": 223
+      },
+      "1.5": {
+        "E_net_R": -0.06014661030367766,
+        "PF": 0.8826472002892364,
+        "n": 152
+      },
+      "2.0": {
+        "E_net_R": -0.07637308676759719,
+        "PF": 0.8532149825688841,
+        "n": 102
+      },
+      "3.0": {
+        "E_net_R": -0.12337098930852593,
+        "PF": 0.7672943685726296,
+        "n": 29
+      }
+    },
+    "stage": "development"
+  },
+  {
+    "asset": "XAUUSD",
+    "family": "G",
+    "configs": 9,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  },
+  {
+    "asset": "XAUUSD",
+    "family": "H",
+    "configs": 2,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  },
+  {
+    "asset": "EURUSD",
+    "family": "A",
+    "configs": 64,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  },
+  {
+    "asset": "EURUSD",
+    "family": "B",
+    "configs": 32,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  },
+  {
+    "asset": "EURUSD",
+    "family": "C",
+    "configs": 8,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  },
+  {
+    "asset": "EURUSD",
+    "family": "D",
+    "configs": 12,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  },
+  {
+    "asset": "EURUSD",
+    "family": "E2",
+    "configs": 8,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  },
+  {
+    "asset": "EURUSD",
+    "family": "G",
+    "configs": 9,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  },
+  {
+    "asset": "EURUSD",
+    "family": "H",
+    "configs": 2,
+    "pass_cost_screen": 0,
+    "wf_blocks": 4,
+    "blocks_selected": 0,
+    "oos_trades": 0,
+    "selections": [
+      {
+        "test": [
+          1646049600,
+          1653739200
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1653739200,
+          1661688000
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1661688000,
+          1669636800
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      },
+      {
+        "test": [
+          1669636800,
+          1677585600
+        ],
+        "config_id": null,
+        "nb_pos_frac": null
+      }
+    ],
+    "class": "REJECTED",
+    "why": "every configuration failed the cost-first screen",
+    "stage": "development"
+  }
+]

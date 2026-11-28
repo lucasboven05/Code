@@ -116,11 +116,15 @@ def main():
     t3 = per_file.get("test_third_party_data", {})
     crit["A22"] = (ok("test_third_party_data") and t3.get("passed", 0) >= 7 and k3[0] == k3[1] >= 4,
                    f"{t3.get('passed', 0)} third-party adapter/guard tests passed; 3A mutants killed {k3[0]}/{k3[1]}. No third-party performance was computed.")
+    # ---- Pine prototype (parse + lint only; NOT a TradingView compile)
+    tp = per_file.get("test_pine", {})
+    crit["A23"] = (ok("test_pine") and tp.get("passed", 0) >= 9,
+                   f"{tp.get('passed', 0)} Pine tests passed (scripts in sync with the shared engine, offline parse, non-repainting/confirmed-bar lint, lint self-test). Compile status in TradingView: UNVERIFIED.")
     res["criteria"] = {k: {"pass": v[0], "evidence": v[1]} for k, v in crit.items()}
     res["phase2_internal_pass"] = all(v[0] for k, v in crit.items() if v[0] is not None)
     res["elapsed_s"] = round(time.time() - t0, 1)
     (ROOT / "reports" / "phase2_acceptance.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
-    lines = ["# Phase 2 + Phase 3-engineering acceptance run", "", f"Result of the criteria checkable here (A1-A15, A18-A22): **{'PASS' if res['phase2_internal_pass'] else 'FAIL'}**", "",
+    lines = ["# Phase 2 + Phase 3-engineering acceptance run", "", f"Result of the criteria checkable here (A1-A15, A18-A23): **{'PASS' if res['phase2_internal_pass'] else 'FAIL'}**", "",
              "| ID | status | evidence |", "|---|---|---|"]
     for k, v in crit.items():
         st = "EXTERNAL/PENDING" if v[0] is None else ("PASS" if v[0] else "**FAIL**")

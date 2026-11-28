@@ -101,3 +101,12 @@ Chart mode = bid for XAUUSD/EURUSD/NDX100 · contract sizes 100 / 100,000 / 20 �
 | Phase 3A tournament mode (`--source fxcm|oanda`, cutoff, PRELIMINARY labels) | IMPLEMENTED, dry-run refuses honestly on 2-week depth | CLI dry run |
 | FundingPips odds from third-party feeds | refused by construction | 2 guards + 2 mutants |
 | Any 3A strategy result | **none exists** | — |
+
+## Pine prototype and proxy-data work (2026-11-28)
+| Component | Maturity | Evidence |
+|---|---|---|
+| Pine indicator + strategy (six candidates, bias, regime, zones, explanations, FundingPips dashboard, alerts) | IMPLEMENTED (offline parse + lint only); **compile in TradingView UNVERIFIED**; no validation, labelled EXPERIMENTAL | `tests/test_pine.py`, `tools/check_pine.py` |
+| Python↔Pine signal parity | HYPOTHESIS: not measurable here (no Pine runtime, feeds differ) | `pine/README.md` list of known differences |
+| Binance Vision spot proxies (PAXGUSDT, EURUSDT, < 2025) | downloaded, checksum-verified; proxy provenance; no performance computed yet in this entry | `tools/fetch_binance_vision.py` |
+| Spread-multiplier sweep in the tournament | IMPLEMENTED, TESTED | `test_tournament` |
+

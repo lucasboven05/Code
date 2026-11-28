@@ -2,3 +2,7 @@
 # optional cross-check only (Politis-White block length reference); tests skip when absent
 arch==9.0.0
 scipy==1.18.1
+# Pine source parse check (syntax only - NOT a TradingView compile); tests/test_pine.py requires it
+pynescript==0.3.0
+antlr4-python3-runtime==4.13.2
+click==8.5.0

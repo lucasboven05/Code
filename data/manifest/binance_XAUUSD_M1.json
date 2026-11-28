@@ -1,0 +1,60 @@
+{
+  "provider": "binance_vision_klines",
+  "symbol": "XAUUSD",
+  "instrument_type": "THIRD_PARTY_PROXY",
+  "timeframe": "M1",
+  "date_range_utc": [
+    "2020-08-28T12:00:00+00:00",
+    "2024-12-31T23:59:00+00:00"
+  ],
+  "rows": 2283136,
+  "data_hash": "b278e7a191ac18886be89b9a180ab21e048fe2358258dcf476debd5e829b8688",
+  "provenance": "THIRD_PARTY_PROXY",
+  "timezone_source": "broker server clock",
+  "timezone_conversion": null,
+  "volume_type": "exchange base-asset volume (crypto venue)",
+  "price_basis": "last trade (not bid)",
+  "tick_size_point": 0.01,
+  "adjustments": "none",
+  "qc": {
+    "rows_raw": 2283136,
+    "duplicates_dropped": 0,
+    "nan_rows_dropped": 0,
+    "ohlc_violations_dropped": 0,
+    "ohlc_violation_times_sample": [],
+    "negative_spread_dropped": 0,
+    "zero_spread_bars": 2283136,
+    "zero_spread_share": 1.0,
+    "flat_bars_share": 0.6148118202332231,
+    "spikes_flagged": 4733,
+    "spike_times_top": [
+      1598625360,
+      1598626620,
+      1598636760,
+      1598639220,
+      1598641200,
+      1598641680,
+      1598651100,
+      1598654460,
+      1598654940,
+      1598656200
+    ],
+    "gaps": {
+      "2-5min": 0,
+      "5-60min": 0,
+      "1-3h": 7,
+      "3-36h": 3,
+      ">=36h": 0
+    },
+    "share_prices_on_point_grid": 1.0,
+    "rows_clean": 2283136,
+    "symbol": "XAUUSD",
+    "source_files": 53,
+    "first_utc": "2020-08-28T12:00:00+00:00",
+    "last_utc": "2024-12-31T23:59:00+00:00",
+    "cutoff_utc": "2025-01-01"
+  },
+  "created_utc": "2026-11-28T17:02:06+00:00",
+  "phase": "3A preliminary (third-party)",
+  "cutoff_utc": "2025-01-01"
+}
