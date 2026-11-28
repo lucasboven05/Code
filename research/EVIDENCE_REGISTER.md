@@ -110,3 +110,13 @@ Chart mode = bid for XAUUSD/EURUSD/NDX100 · contract sizes 100 / 100,000 / 20 �
 | Binance Vision spot proxies (PAXGUSDT, EURUSDT, < 2025) | downloaded, checksum-verified; proxy provenance; no performance computed yet in this entry | `tools/fetch_binance_vision.py` |
 | Spread-multiplier sweep in the tournament | IMPLEMENTED, TESTED | `test_tournament` |
 
+## APEX Intelligence layer (2026-11-28) — decision display, no new alpha
+| Item | Status | Evidence / note |
+|---|---|---|
+| State machine (15 states), arbitration, risk gate, journal analyser (Python reference `src/live/`) | TESTED (synthetic hand-built sequences + random-walk invariants + 15 mutants; infrastructure only) | `tests/test_live_state_machine.py`, A24 |
+| Pine mirror of the state machine / gate / alerts | IMPLEMENTED (offline parse + lint + drift tests); **compile and real-time behaviour UNVERIFIED** | `tests/test_pine.py`, `tools/check_pine.py` |
+| Layer A early warnings (WATCHING / PREPARE / WAIT FOR CONFIRMATION) usefulness | HYPOTHESIS: measurable only from a forward journal (no fabricated historical intrabar events); preparation->setup conversion, false-warning rate, lead time to be reported with sample sizes | `src/live/journal.py` |
+| Missed-entry rule (0.25 ATR chase tolerance, net R:R >= 1.0 at the actual entry) and earlier-entry variants | HYPOTHESIS: untuned defaults; any variant evaluated later is a new registered trial | D-071, D-073 |
+| Arbitrated selection among candidates | REJECTED as a selector for now (no validated candidate / policy): the display abstains | D-069 |
+| Profitability of the decision display | **No claim** (not tested) | - |
+

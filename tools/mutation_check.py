@@ -113,6 +113,22 @@ MUTANTS = [
     ("3A: spread baseline also inflates the commission", "src/validation/tournament.py", "spread_mult=scale * spread_base, commission_price=cp,", "spread_mult=scale * spread_base, commission_price=cp * spread_base,"),
     ("3A: FXCM negative open spreads dropped instead of clipped (bars lost)", "src/data/bidask.py", 'df["spread_open"] = raw_open.clip(lower=0.0)', 'df = df[raw_open >= 0]; df["spread_open"] = raw_open[raw_open >= 0]'),
     ("daily loss cap ignored", "src/execution/engine.py", 'elif cfg.daily_loss_r_cap is not None and day_r[day] <= -cfg.daily_loss_r_cap:', 'elif False:'),
+    # ---- APEX Intelligence reference modules (state machine, arbitration, risk gate, journal)
+    ("LIVE: WAIT FOR ENTRY expiry off by one bar", "src/live/state_machine.py", "if b.idx > s.born + s.expiry:", "if b.idx >= s.born + s.expiry:"),
+    ("LIVE: invalidation counted on an unfinished bar", "src/live/state_machine.py", "if b.confirmed and ctx.cancel:", "if ctx.cancel:"),
+    ("LIVE: whipsaw (both stop levels crossed) not cancelled", "src/live/state_machine.py", "if len(hits) > 1:", "if False:"),
+    ("LIVE: stop-order gap-through filled at the level instead of the open", "src/live/state_machine.py", "entry = b.o if (b.o >= px if d > 0 else b.o <= px) else px          # gap: filled at the open", "entry = px"),
+    ("LIVE: pending-order chase tolerance disabled", "src/live/state_machine.py", "if chase > p.tol_atr * b.atr or net_rr(entry, stop, tgt, d, ctx.cost) < p.min_rr:", "if net_rr(entry, stop, tgt, d, ctx.cost) < p.min_rr:"),
+    ("LIVE: market trigger enters at the signal close instead of the NEXT open", "src/live/state_machine.py", "            entry = b.o\n            chase = (entry - s.ref) * d", "            entry = s.ref\n            chase = (entry - s.ref) * d"),
+    ("LIVE: same-bar stop+target resolved in favour of the target", "src/live/state_machine.py", "    if stop_hit:\n        return _term(m, S.STOP_REACHED", "    if stop_hit and not tgt_hit:\n        return _term(m, S.STOP_REACHED"),
+    ("LIVE: setups armed on an unfinished bar", "src/live/state_machine.py", "if b.confirmed and arm is not None:", "if arm is not None:"),
+    ("LIVE: terminal state shown one bar too long", "src/live/state_machine.py", "if st in TERMINAL and b.idx - m.term_idx < p.terminal_hold:", "if st in TERMINAL and b.idx - m.term_idx <= p.terminal_hold:"),
+    ("LIVE: net R:R ignores estimated costs", "src/live/state_machine.py", "risk = (entry - stop) * d + cost", "risk = (entry - stop) * d"),
+    ("LIVE: arbitration picks one of several actionable candidates instead of abstaining", "src/live/arbiter.py", "if len(active) > 1 and not policy_validated:", "if len(active) > 99 and not policy_validated:"),
+    ("LIVE: daily limit uses balance only (not the higher of balance and equity)", "src/live/risk_gate.py", "hi = max(dsb, dse)", "hi = dsb"),
+    ("LIVE: floor safeguard missing from allowed risk", "src/live/risk_gate.py", "allowed = max(0.0, min(nominal, 0.5 * daily_remain, 0.5 * floor_dist))", "allowed = max(0.0, min(nominal, 0.5 * daily_remain))"),
+    ("LIVE: stale risk inputs no longer block", "src/live/risk_gate.py", "stale = stamp_age_hours is None or stamp_age_hours > STALE_HOURS", "stale = stamp_age_hours is None"),
+    ("LIVE: journal expectancy ignores costs", "src/live/journal.py", "net = [r - cost_r for r in rs]", "net = list(rs)"),
 ]
 
 
@@ -136,6 +152,8 @@ def main():
         if name.startswith(("CAND", "AUDIT")):
             tests = ["tests/test_candidates.py", "tests/test_candidates_levels.py", "tests/test_candidates_audit.py", "tests/test_placebo_flip.py", "tests/test_exec_known_answer.py"]
             extra = ["-k", "not null_calibration"]
+        elif name.startswith("LIVE"):
+            tests = ["tests/test_live_state_machine.py"]
         elif name.startswith("3A"):
             tests = ["tests/test_third_party_data.py", "tests/test_tournament.py"]
         elif name.startswith("TOURN"):

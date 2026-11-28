@@ -40,7 +40,9 @@ def test_indicator_and_strategy_share_the_same_engine_text():
     ind, strat = [(ROOT / "pine" / n).read_text(encoding="utf-8") for n in ("APEX_Research_Indicator.pine", "APEX_Research_Strategy.pine")]
     marker = "// ---------------------------------------------------------------- shared series (all causal)"
     end = "// collect the enabled signal objects"
-    assert ind.split(marker)[1].split(end)[0] == strat.split(marker)[1].split(end)[0]     # identical signal logic in both scripts
+    norm = lambda t: "\n".join(l for l in t.split(marker)[1].split(end)[0].splitlines() if not l.startswith("selEff = "))   # only the selection expression may differ
+    assert norm(ind) == norm(strat)                                                      # identical signal logic in both scripts
+    assert 'selEff = isResearch ? setupSel : "ALL (indicator only)"' in ind and "selEff = setupSel" in strat
 
 
 def test_all_six_candidates_are_individually_selectable_and_strategy_has_no_all_mode():
@@ -53,7 +55,7 @@ def test_all_six_candidates_are_individually_selectable_and_strategy_has_no_all_
 
 def test_every_required_indicator_function_is_present():
     ind = (ROOT / "pine" / "APEX_Research_Indicator.pine").read_text(encoding="utf-8")
-    for needle in ("f_bias(", "request.security(", "trendTxt", "volTxt", "label.new(", "line.new(", "box.new(", "tooltip = body", "alertcondition(", "alert(alertMsg",
+    for needle in ("f_bias(", "request.security(", "trendTxt", "volTxt", "label.new(", "line.new(", "box.new(", "tooltip = body", "alertcondition(", "alert(evMsg",
                    "FundingPips risk", "dailyLimit", "floorDist", "allowedRisk", "table.new("):
         assert needle in ind, needle
 
@@ -80,3 +82,72 @@ def test_pine_source_never_claims_to_be_compiled_or_validated():
     for n in ("APEX_Research_Indicator.pine", "APEX_Research_Strategy.pine"):
         head = "".join((ROOT / "pine" / n).read_text(encoding="utf-8").splitlines(True)[:12])
         assert "UNVERIFIED" in head and "EXPERIMENTAL" in head and "UNVALIDATED" in head
+
+
+# ------------------------------------------------------------------------------------------ APEX Intelligence: the Pine text must mirror the tested Python reference
+def _ind():
+    return (ROOT / "pine" / "APEX_Research_Indicator.pine").read_text(encoding="utf-8")
+
+
+def test_pine_state_names_numbers_and_parameters_mirror_the_python_reference():
+    import re
+    sys.path.insert(0, str(ROOT / "src"))
+    try:
+        from live.state_machine import NAMES, Params, S
+    finally:
+        sys.path.remove(str(ROOT / "src"))
+    t = _ind()
+    arr = re.search(r'ST_NAMES = array\.from\(([^)]*)\)', t).group(1)
+    assert [x.strip().strip('"') for x in arr.split(",")] == [NAMES[S(i)] for i in range(15)]
+    const = dict(re.findall(r"^(ST_[A-Z_]+) = (\d+)$", t, re.M))
+    for pine_name, py in (("SCAN", S.SCANNING), ("WATCH", S.WATCHING), ("PREP_BUY", S.PREPARE_BUY), ("PREP_SELL", S.PREPARE_SELL), ("WAITCONF", S.WAIT_CONFIRMATION),
+                          ("WAITENTRY", S.WAIT_ENTRY), ("BUY", S.BUY_NOW), ("SELL", S.SELL_NOW), ("MISSED", S.ENTRY_MISSED), ("MANAGE", S.MANAGE), ("EXIT", S.EXIT_SIGNAL),
+                          ("TARGET", S.TARGET_REACHED), ("STOP", S.STOP_REACHED), ("CANCEL", S.CANCEL_SETUP), ("NOTRADE", S.NO_TRADE)):
+        assert int(const["ST_" + pine_name]) == int(py), pine_name
+    p = Params()
+    for name, val in (("tolAtr", p.tol_atr), ("execWin", p.exec_window), ("termHold", p.terminal_hold), ("minNetRR", p.min_rr)):
+        assert re.search(rf"^{name}\s*= input\.\w+\({val!r}[,)]".replace("0.25", "0.25"), t, re.M) or re.search(rf"^{name}\s*= input\.\w+\({val},", t, re.M), name
+
+
+def test_pine_risk_gate_texts_and_formulas_mirror_risk_gate_py():
+    sys.path.insert(0, str(ROOT / "src"))
+    try:
+        from live.risk_gate import STALE_HOURS, gate
+    finally:
+        sys.path.remove(str(ROOT / "src"))
+    t = _ind()
+    order = [gate(balance=10000.0, stamp_age_hours=None)["status"], gate(balance=10000.0, today_pl=-100.0, stamp_age_hours=1)["status"],
+             gate(balance=9000.0, stamp_age_hours=1)["status"], gate(balance=10000.0, trades_today=2, stamp_age_hours=1)["status"], gate(balance=10000.0, news=True, stamp_age_hours=1)["status"],
+             gate(balance=10000.0, ny_minute=1000, stamp_age_hours=1)["status"], gate(balance=10000.0, ny_dow=4, ny_minute=970, stamp_age_hours=1)["status"],
+             gate(balance=10000.0, ny_dow=6, ny_minute=600, stamp_age_hours=1)["status"], gate(balance=9020.0, stamp_age_hours=1)["status"], gate(balance=10000.0, stamp_age_hours=1)["status"]]
+    pos = [t.index('"' + s_ + '"') for s_ in order]
+    assert pos == sorted(pos), "status priority order differs from the Python gate"
+    assert f"stampAgeH > {STALE_HOURS}" in t and "0.5 * dailyRemain, 0.5 * floorDist" in t and "dailyPct / 100.0 * hiRef" in t and "math.max(dsb, dse)" in t
+
+
+def test_alert_contract_uses_two_call_sites_and_the_journal_line_matches_the_parser():
+    t = _ind()
+    assert t.count("alert(evMsg") == 2 and "alert.freq_once_per_bar)" in t and "alert.freq_once_per_bar_close)" in t and "varip" not in t
+    sys.path.insert(0, str(ROOT / "src"))
+    try:
+        from live.journal import parse_line
+    finally:
+        sys.path.remove(str(ROOT / "src"))
+    sample = "APEXJ|1|XAUUSD|15.0|H|3|BUY NOW|1700000000000|1|2000.10|1999.00|2002.30|2000.10|level reached"
+    e = parse_line("APEX-EXP | ... | " + sample)
+    assert e is not None and e.cand == "H" and e.sid == 3 and e.event == "BUY NOW" and e.entry == 2000.10
+    assert t.count('"APEXJ|1|" + syminfo.ticker + "|" + str.tostring(tfMin) + "|" + evCode + "|"') == 1       # field order = parser field order
+
+
+def test_strategy_lifecycle_and_risk_fixes_are_present():
+    s = (ROOT / "pine" / "APEX_Research_Strategy.pine").read_text(encoding="utf-8")
+    assert "0.5 * dailyRemS, 0.5 * floorDistS" in s and s.count("allowedS") >= 3 and "riskPct / 100.0 * strategy.equity)" not in s.replace("nomRiskS = riskPct / 100.0 * strategy.equity", "")
+    assert 'strategy.cancel("x-" + pendName + "-S")' in s and "if not posNow and posPrev" in s and "or intBlocked" in s
+
+
+def test_the_lint_enforces_the_intelligence_rules():
+    ok = _ind()
+    assert chk.lint(ok.replace("alert.freq_once_per_bar_close", "alert.freq_all", 1), "indicator")
+    assert any("abstaining" in e for e in chk.lint(ok.replace("nAct > 1", "nAct > 99"), "indicator"))
+    assert any("expected 6" in e for e in chk.lint(ok.replace("MV mH = f_mach(", "MV mH = f_machX(", 1), "indicator"))
+    assert any("stale" in e for e in chk.lint(ok.replace("staleIn", "staleXX"), "indicator"))

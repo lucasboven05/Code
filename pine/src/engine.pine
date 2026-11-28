@@ -4,7 +4,7 @@
 // chosen BEFORE any data - they are NOT tuned and NOT evidence of an edge. Signals are computed from COMPLETED bars only.
 // ===================================================================================================================
 
-// ---------------------------------------------------------------- inputs
+{{UI_INPUTS}}// ---------------------------------------------------------------- inputs
 G_SEL = "1 Setup selection"
 setupSel = input.string("{{DEFAULT_SETUP}}", "Active setup", options={{SETUP_OPTIONS}}, group=G_SEL, tooltip="Each candidate can be tested on its own. Defaults are pre-registered grid cells, not optimised values. ALL mode shows D1 only for the opening-range family.")
 G_COM = "2 Common"
@@ -155,14 +155,15 @@ sB = Sig.new("B")
 sA = Sig.new("A")
 confirmed = barstate.isconfirmed
 
-isAll = setupSel == "ALL (indicator only)"
-onH  = isAll or setupSel == "H Inside-bar breakout"
-onD1 = isAll or setupSel == "D1 ORB breakout"
-onD2 = isAll or setupSel == "D2 ORB retest"
-onE  = isAll or setupSel == "E2 Z-score mean reversion"
-onC  = isAll or setupSel == "C Compression breakout"
-onB  = isAll or setupSel == "B Sweep + MSS"
-onA  = isAll or setupSel == "A FVG / OB zone retracement"
+selEff = {{SEL_EXPR}}
+isAll = selEff == "ALL (indicator only)"
+onH  = isAll or selEff == "H Inside-bar breakout"
+onD1 = isAll or selEff == "D1 ORB breakout"
+onD2 = isAll or selEff == "D2 ORB retest"
+onE  = isAll or selEff == "E2 Z-score mean reversion"
+onC  = isAll or selEff == "C Compression breakout"
+onB  = isAll or selEff == "B Sweep + MSS"
+onA  = isAll or selEff == "A FVG / OB zone retracement"
 
 // ================================================================ H - inside-bar breakout (OCO stop orders)
 if onH and confirmed

@@ -10,20 +10,34 @@ OPTS = ['"H Inside-bar breakout"', '"D1 ORB breakout"', '"D2 ORB retest"', '"E2 
 NOTICE = """// =====================================================================================================================================
 // EXPERIMENTAL RESEARCH PROTOTYPE - UNVALIDATED. Not financial advice. No edge has been demonstrated: the six setups below are pre-registered
 // research candidates whose Python validation has not run on market data yet. Defaults are ONE pre-registered grid cell each, not tuned values.
+// APEX Intelligence layer (state machine, arbitration, live early warnings, alerts) is an experimental analysis display: it validates nothing, claims no
+// probability and executes nothing. Where several candidates are active it abstains (NO TRADE).
 // Compile status in TradingView: UNVERIFIED (generated and parse-checked offline only). Chart data (FXCM/IG) differs from the FundingPips MT5 feed:
 // signals will NOT match MT5 exactly. Manual execution only; no automation, no copying, no account connection.
 // Source of truth: repository pine/src/*.pine, built with pine/build.py.
 // ====================================================================================================================================="""
 
 
+UI_MODE = """G_MODE = "0 Display mode"
+uiMode = input.string("SIMPLE (autopilot analysis)", "Display mode", options=["SIMPLE (autopilot analysis)", "EXPERT", "RESEARCH"], group=G_MODE, tooltip="SIMPLE: one status, entry, stop, target and risk, no strategy codes. EXPERT: adds bias, regime and the reason. RESEARCH: adds the single-candidate filter, all candidate states and the classic labels. SIMPLE and EXPERT always run every candidate.")
+isSimple = str.startswith(uiMode, "SIMPLE")
+isExpert = uiMode == "EXPERT"
+isResearch = uiMode == "RESEARCH"
+
+"""
+
+
 def build(kind: str) -> str:
     engine = (SRC / "engine.pine").read_text(encoding="utf-8")
     risk = (SRC / "risk_common.pine").read_text(encoding="utf-8")
+    ui_inputs, sel_expr = "", "setupSel"
     if kind == "indicator":
         opts = "[" + ", ".join(OPTS + ['"ALL (indicator only)"']) + "]"
         default = "ALL (indicator only)"
-        head = '//@version=6\nindicator("APEX Research Indicator [EXPERIMENTAL]", shorttitle = "APEX-X", overlay = true, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)\n'
-        tail = (SRC / "indicator_ui.pine").read_text(encoding="utf-8")
+        head = '//@version=6\nindicator("APEX Intelligence Indicator [EXPERIMENTAL]", shorttitle = "APEX-I", overlay = true, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)\n'
+        ui_inputs = UI_MODE
+        sel_expr = 'isResearch ? setupSel : "ALL (indicator only)"'
+        tail = (SRC / "live_core.pine").read_text(encoding="utf-8") + (SRC / "indicator_ui.pine").read_text(encoding="utf-8")
     else:
         opts = "[" + ", ".join(OPTS) + "]"
         default = "H Inside-bar breakout"
@@ -33,7 +47,7 @@ def build(kind: str) -> str:
                 'calc_on_every_tick = false, process_orders_on_close = false, fill_orders_on_standard_ohlc = true, margin_long = 5, margin_short = 5, '
                 'max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)\n')
         tail = (SRC / "strategy_exec.pine").read_text(encoding="utf-8")
-    engine = engine.replace("{{SETUP_OPTIONS}}", opts).replace("{{DEFAULT_SETUP}}", default)
+    engine = engine.replace("{{UI_INPUTS}}", ui_inputs).replace("{{SEL_EXPR}}", sel_expr).replace("{{SETUP_OPTIONS}}", opts).replace("{{DEFAULT_SETUP}}", default)
     first, rest = head.split("\n", 1)
     return first + "\n" + NOTICE + "\n" + rest + engine + risk + tail
 

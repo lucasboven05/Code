@@ -44,12 +44,28 @@ def lint(text: str, kind: str) -> list[str]:
     if "EXPERIMENTAL" not in lines[1] + "".join(lines[:12]) or "UNVALIDATED" not in "".join(lines[:12]):
         errs.append("header must say EXPERIMENTAL / UNVALIDATED")
     if kind == "indicator":
-        if not re.search(r'indicator\("APEX Research Indicator \[EXPERIMENTAL\]"', t):
+        if not re.search(r'indicator\("APEX Intelligence Indicator \[EXPERIMENTAL\]"', t):
             errs.append("indicator title must carry [EXPERIMENTAL]")
         if "alertcondition(" not in t or "alert(" not in t:
             errs.append("alerts missing")
         if "if barstate.islast and showDash" not in t:
             errs.append("dashboards missing")
+        # APEX Intelligence rules (research/19): one 15-state machine per candidate, abstaining arbitration, transition alerts, hard risk block, journal line
+        for need, why in (("f_mach(", "state machine missing"), ("nAct > 1", "abstaining arbitration missing"), ("ST_NOTRADE", "NO TRADE state missing"),
+                          ("APEXJ|1|", "journal line missing"), ("alert.freq_once_per_bar", "transition alerts missing"), ("staleIn", "stale-input block missing"),
+                          ('"SIMPLE (autopilot analysis)"', "SIMPLE default mode missing"), ("specsVerified", "verified-specs size rule missing"), ("ctxBlocked", "risk gate not wired into the machine")):
+            if need not in t:
+                errs.append(why)
+        if "alert.freq_all" in t:
+            errs.append("alert.freq_all would repeat events on every tick")
+        for i, l in enumerate(lines, 1):
+            if re.search(r"\bST_(BUY|SELL)\b.*\bfor s in sigs\b", l):
+                errs.append(f"line {i}: BUY/SELL display must not come from raw candidate signals")
+        n_mach = len(re.findall(r"^MV m[A-Z0-9]+ = f_mach\(", t, re.M))
+        if n_mach != 6:
+            errs.append(f"expected 6 candidate state machines, found {n_mach}")
+        if re.search(r"\bfmv\.liveCap\b", t) is None:
+            errs.append("alert call-site split (live vs close-only) missing")
     else:
         if not re.search(r'strategy\("APEX Research Strategy \[EXPERIMENTAL\]"', t):
             errs.append("strategy title must carry [EXPERIMENTAL]")

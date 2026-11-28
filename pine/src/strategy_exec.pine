@@ -15,6 +15,11 @@ if newDay
     dayStartEquity := strategy.equity
 dayLossS = math.max(0.0, dayStartEquity - strategy.equity)
 intBlocked = dayLossS >= intStopPct / 100.0 * strategy.initial_capital
+// risk sizing = the SAME safeguards as the indicator dashboard: allowed = min(nominal, 0.5 x room to the daily limit, 0.5 x distance to the static floor)
+nomRiskS = riskPct / 100.0 * strategy.equity
+dailyRemS = dailyPct / 100.0 * dayStartEquity - dayLossS
+floorDistS = strategy.equity - strategy.initial_capital * (1.0 - floorPct / 100.0)
+allowedS = math.max(0.0, math.min(nomRiskS, math.min(0.5 * dailyRemS, 0.5 * floorDistS)))
 flatWindow = useForceFlat and nyMin >= 985 and nyMin < 1020
 gatesOk = not intBlocked and tradesDay < maxTradesDay and not flatWindow and not (banRoll and inRoll)
 
@@ -27,6 +32,7 @@ var bool pendA = false
 var float pendFarL = na
 var float pendFarS = na
 var bool pendD = false
+var string pendName = ""
 
 posNow = strategy.position_size != 0
 posPrev = strategy.position_size[1] != 0
@@ -35,28 +41,50 @@ if posNow and not posPrev
     holdBars := pendHold
     tradesDay += 1
     pendBar := -1
+    // the other OCO leg and ITS exit order must not stay alive (cancelling the unfilled leg's exit never touches the live position's exit)
+    if strategy.position_size > 0
+        strategy.cancel(pendName + "-S")
+        strategy.cancel("x-" + pendName + "-S")
+    else
+        strategy.cancel(pendName + "-L")
+        strategy.cancel("x-" + pendName + "-L")
+if not posNow and posPrev
+    // position closed: reset every per-trade variable so nothing leaks into the next setup
+    entryBar := -1
+    holdBars := 0
+    pendD := false
+    pendA := false
+    pendFarL := na
+    pendFarS := na
+    pendHold := 0
 pendOpen = pendBar >= 0 and not posNow
 
 // cancel stale / invalidated pending orders
 if pendOpen
     farBroken = pendA and ((not na(pendFarL) and close < pendFarL) or (not na(pendFarS) and close > pendFarS))
     structBroken = pendA and ((not na(pendFarL) and bosDn) or (not na(pendFarS) and bosUp))
-    if bar_index - pendBar >= pendExpiry or farBroken or structBroken or flatWindow
-        strategy.cancel_all()
+    if bar_index - pendBar >= pendExpiry or farBroken or structBroken or flatWindow or intBlocked
+        strategy.cancel_all()          // flat here, so this removes every unfilled entry AND its exit orders
         pendBar := -1
+        pendD := false
+        pendA := false
+        pendFarL := na
+        pendFarS := na
+        pendHold := 0
 
 // place new orders (flat, nothing pending, gates open)
 if confirmed and not posNow and pendBar < 0 and gatesOk and sigs.size() > 0
     placed = false
     for s in sigs
         if not placed and (s.armL or s.armS)
-            qtyL = s.armL ? f_lots(s.pxL, s.stopL, riskPct / 100.0 * strategy.equity) * cs : 0.0
-            qtyS = s.armS ? f_lots(s.pxS, s.stopS, riskPct / 100.0 * strategy.equity) * cs : 0.0
+            qtyL = s.armL ? f_lots(s.pxL, s.stopL, allowedS) * cs : 0.0
+            qtyS = s.armS ? f_lots(s.pxS, s.stopS, allowedS) * cs : 0.0
             okL = s.armL and qtyL >= lotMin * cs
             okS = s.armS and qtyS >= lotMin * cs
             if okL or okS
                 placed := true
                 pendBar := bar_index
+                pendName := s.name
                 pendExpiry := math.max(s.expiry, 1)
                 pendHold := s.hold
                 pendA := s.name == "A"

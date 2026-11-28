@@ -2,6 +2,8 @@
 // =====================================================================================================================================
 // EXPERIMENTAL RESEARCH PROTOTYPE - UNVALIDATED. Not financial advice. No edge has been demonstrated: the six setups below are pre-registered
 // research candidates whose Python validation has not run on market data yet. Defaults are ONE pre-registered grid cell each, not tuned values.
+// APEX Intelligence layer (state machine, arbitration, live early warnings, alerts) is an experimental analysis display: it validates nothing, claims no
+// probability and executes nothing. Where several candidates are active it abstains (NO TRADE).
 // Compile status in TradingView: UNVERIFIED (generated and parse-checked offline only). Chart data (FXCM/IG) differs from the FundingPips MT5 feed:
 // signals will NOT match MT5 exactly. Manual execution only; no automation, no copying, no account connection.
 // Source of truth: repository pine/src/*.pine, built with pine/build.py.
@@ -165,14 +167,15 @@ sB = Sig.new("B")
 sA = Sig.new("A")
 confirmed = barstate.isconfirmed
 
-isAll = setupSel == "ALL (indicator only)"
-onH  = isAll or setupSel == "H Inside-bar breakout"
-onD1 = isAll or setupSel == "D1 ORB breakout"
-onD2 = isAll or setupSel == "D2 ORB retest"
-onE  = isAll or setupSel == "E2 Z-score mean reversion"
-onC  = isAll or setupSel == "C Compression breakout"
-onB  = isAll or setupSel == "B Sweep + MSS"
-onA  = isAll or setupSel == "A FVG / OB zone retracement"
+selEff = setupSel
+isAll = selEff == "ALL (indicator only)"
+onH  = isAll or selEff == "H Inside-bar breakout"
+onD1 = isAll or selEff == "D1 ORB breakout"
+onD2 = isAll or selEff == "D2 ORB retest"
+onE  = isAll or selEff == "E2 Z-score mean reversion"
+onC  = isAll or selEff == "C Compression breakout"
+onB  = isAll or selEff == "B Sweep + MSS"
+onA  = isAll or selEff == "A FVG / OB zone retracement"
 
 // ================================================================ H - inside-bar breakout (OCO stop orders)
 if onH and confirmed
@@ -573,6 +576,11 @@ if newDay
     dayStartEquity := strategy.equity
 dayLossS = math.max(0.0, dayStartEquity - strategy.equity)
 intBlocked = dayLossS >= intStopPct / 100.0 * strategy.initial_capital
+// risk sizing = the SAME safeguards as the indicator dashboard: allowed = min(nominal, 0.5 x room to the daily limit, 0.5 x distance to the static floor)
+nomRiskS = riskPct / 100.0 * strategy.equity
+dailyRemS = dailyPct / 100.0 * dayStartEquity - dayLossS
+floorDistS = strategy.equity - strategy.initial_capital * (1.0 - floorPct / 100.0)
+allowedS = math.max(0.0, math.min(nomRiskS, math.min(0.5 * dailyRemS, 0.5 * floorDistS)))
 flatWindow = useForceFlat and nyMin >= 985 and nyMin < 1020
 gatesOk = not intBlocked and tradesDay < maxTradesDay and not flatWindow and not (banRoll and inRoll)
 
@@ -585,6 +593,7 @@ var bool pendA = false
 var float pendFarL = na
 var float pendFarS = na
 var bool pendD = false
+var string pendName = ""
 
 posNow = strategy.position_size != 0
 posPrev = strategy.position_size[1] != 0
@@ -593,28 +602,50 @@ if posNow and not posPrev
     holdBars := pendHold
     tradesDay += 1
     pendBar := -1
+    // the other OCO leg and ITS exit order must not stay alive (cancelling the unfilled leg's exit never touches the live position's exit)
+    if strategy.position_size > 0
+        strategy.cancel(pendName + "-S")
+        strategy.cancel("x-" + pendName + "-S")
+    else
+        strategy.cancel(pendName + "-L")
+        strategy.cancel("x-" + pendName + "-L")
+if not posNow and posPrev
+    // position closed: reset every per-trade variable so nothing leaks into the next setup
+    entryBar := -1
+    holdBars := 0
+    pendD := false
+    pendA := false
+    pendFarL := na
+    pendFarS := na
+    pendHold := 0
 pendOpen = pendBar >= 0 and not posNow
 
 // cancel stale / invalidated pending orders
 if pendOpen
     farBroken = pendA and ((not na(pendFarL) and close < pendFarL) or (not na(pendFarS) and close > pendFarS))
     structBroken = pendA and ((not na(pendFarL) and bosDn) or (not na(pendFarS) and bosUp))
-    if bar_index - pendBar >= pendExpiry or farBroken or structBroken or flatWindow
-        strategy.cancel_all()
+    if bar_index - pendBar >= pendExpiry or farBroken or structBroken or flatWindow or intBlocked
+        strategy.cancel_all()          // flat here, so this removes every unfilled entry AND its exit orders
         pendBar := -1
+        pendD := false
+        pendA := false
+        pendFarL := na
+        pendFarS := na
+        pendHold := 0
 
 // place new orders (flat, nothing pending, gates open)
 if confirmed and not posNow and pendBar < 0 and gatesOk and sigs.size() > 0
     placed = false
     for s in sigs
         if not placed and (s.armL or s.armS)
-            qtyL = s.armL ? f_lots(s.pxL, s.stopL, riskPct / 100.0 * strategy.equity) * cs : 0.0
-            qtyS = s.armS ? f_lots(s.pxS, s.stopS, riskPct / 100.0 * strategy.equity) * cs : 0.0
+            qtyL = s.armL ? f_lots(s.pxL, s.stopL, allowedS) * cs : 0.0
+            qtyS = s.armS ? f_lots(s.pxS, s.stopS, allowedS) * cs : 0.0
             okL = s.armL and qtyL >= lotMin * cs
             okS = s.armS and qtyS >= lotMin * cs
             if okL or okS
                 placed := true
                 pendBar := bar_index
+                pendName := s.name
                 pendExpiry := math.max(s.expiry, 1)
                 pendHold := s.hold
                 pendA := s.name == "A"

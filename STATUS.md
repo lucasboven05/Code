@@ -7,7 +7,13 @@
 ## One-paragraph truth
 No strategy has been evaluated on market data, **no edge has been found or claimed, and there is no pass probability for the owner's FundingPips evaluation** — nothing can produce one until broker data, a validated strategy and the frozen validation lock exist. What exists is a tested research lab and a FundingPips-accurate evaluation simulator, with every claim attacked by deliberate code mutants (all killed). Details: `reports/phase2_report.md`, `reports/phase2_acceptance.md`, `research/14`, `research/15`.
 
-## Newest: Phase 6A prototype delivered + proxy failure analysis
+## Newest: APEX Intelligence (experimental decision display) — 2026-11-28
+* **What it is:** the indicator now has a central decision display (SIMPLE default / EXPERT / RESEARCH) over the six frozen candidates: 15-state machine (SCANNING … NO TRADE), live early warnings (Layer A, real-time bars only), confirmed setups (Layer B), abstaining arbitration, hard risk/cost gate, transition alerts with a journal line. **No new alpha, no validation, no probability.** Spec: `research/19_apex_intelligence_plan.md`; alerts: `docs/APEX_ALERTS_GUIDE.md`; decisions D-067…D-073.
+* **Testing:** Python reference engine `src/live/` (state machine, arbiter, risk gate, journal) with 14 tests + 15 mutants (acceptance A24); Pine text drift-checked against it. **Pine compile and real-time behaviour: UNVERIFIED** — please paste the new indicator and send any compile error; whether the two alert call sites behave as designed is only knowable live.
+* **Strategy script:** risk sizing parity, OCO/exit cleanup, per-trade reset (D-072).
+* **What you must do to use it:** type your balance / P&L and set "Risk figures last updated at" (stale after 18 h), create one alert per symbol ("Any alert() function call") and recreate after any change.
+
+## Earlier: Phase 6A prototype delivered + proxy failure analysis
 * **Pine scripts sent as files** (also in `pine/`): paste into TradingView (`pine/README.md`); compile status **UNVERIFIED** — send me any compile error text. Self-audit: `reports/pine_audit.md` (compile-risk list, signal consistency, Strategy Tester assumptions, Essential limits).
 * **TradingView testing:** `docs/TRADINGVIEW_TEST_WORKFLOW.md` — chart/commission/slippage settings per asset, default cell per candidate, Round 1 (18 runs) / Round 2 (stress costs), exactly what to send back. Results are forward observation only (`research/18`, D-065): the months TradingView can show (from 2026-08-01) are embargoed from every Phase 3B partition; nothing there selects a strategy.
 * **Why the proxies failed the cost screen:** `reports/phase3a_cost_diagnostics.md` (frozen configurations re-run unchanged, measurement only, D-066).
