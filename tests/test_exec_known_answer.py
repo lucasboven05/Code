@@ -319,3 +319,44 @@ def test_target_on_the_wrong_side_of_price_is_rejected_instead_of_creating_an_in
     assert r.trades == [] and r.counters["rejected_TARGET_ON_WRONG_SIDE_OF_PRICE"] == 1
     r2 = run(rows, [(0, Entry(-1, stop=101.1, target=100.5, key="bad2"))])    # short with a target ABOVE the close
     assert r2.trades == [] and r2.counters["rejected_TARGET_ON_WRONG_SIDE_OF_PRICE"] == 1
+
+
+# ---------------------------------------------------------------- stop (breakout) entries and OCO pairs
+def test_buy_stop_fills_at_trigger_midbar_and_gap_fills_at_worse_open():
+    # trigger 100.6 ; bar1 ask high = 100.9+0.2 = 101.1 >= 100.6 -> fill AT the trigger 100.6 ; stop 99.4 -> risk 1.2
+    r = run([SIG, (100.1, 100.9, 99.9, 100.7), (100.7, 101.0, 100.5, 100.9)], [(0, Entry(1, kind="stop", price=100.6, stop=99.4, key="L"))])
+    t = r.trades[0]
+    assert t.fill_idx == 1 and t.entry_fill == pytest.approx(100.6, **A) and t.flags.get("mid_bar_limit_fill")
+    # gap: bar1 opens at 100.9 (ask 101.1 >= trigger) -> filled at the WORSE ask open 101.1
+    r2 = run([SIG, (100.9, 101.3, 100.8, 101.2), (101.2, 101.4, 101.0, 101.3)], [(0, Entry(1, kind="stop", price=100.6, stop=99.4, key="L"))])
+    assert r2.trades[0].entry_fill == pytest.approx(101.1, **A)
+
+
+def test_sell_stop_fills_on_bid_low_and_gap_at_worse_open_and_slippage_is_adverse():
+    acts = [(0, Entry(-1, kind="stop", price=99.4, stop=100.6, key="S"))]
+    t = run([SIG, (99.8, 99.9, 99.3, 99.5), (99.5, 99.6, 99.0, 99.2)], acts).trades[0]
+    assert t.entry_fill == pytest.approx(99.4, **A)                                  # bid low 99.3 <= 99.4 -> fill at trigger
+    t2 = run([SIG, (99.2, 99.3, 99.0, 99.1), (99.1, 99.2, 98.9, 99.0)], acts).trades[0]
+    assert t2.entry_fill == pytest.approx(99.2, **A)                                 # opens through the trigger -> fill at open (worse)
+    t3 = run([SIG, (100.1, 100.9, 99.9, 100.7), (100.7, 101.0, 100.5, 100.9)], [(0, Entry(1, kind="stop", price=100.6, stop=99.4, key="L"))],
+             cfg=ExecConfig(slippage_frac=0.5)).trades[0]
+    assert t3.entry_fill == pytest.approx(100.7, **A)                                # trigger 100.6 + slip 0.1
+
+
+def test_oco_pair_only_triggered_leg_fills_and_both_triggered_cancels_both():
+    pair = [(0, Entry(1, kind="stop", price=100.6, stop=99.4, key="L", oca="g")), (0, Entry(-1, kind="stop", price=99.4, stop=100.6, key="S", oca="g"))]
+    r = run([SIG, (100.1, 100.9, 99.9, 100.7), (100.7, 101.0, 100.5, 100.9)], pair)
+    assert len(r.trades) == 1 and r.trades[0].side == 1 and r.counters.get("oca_both_triggered", 0) == 0
+    r2 = run([SIG, (100.0, 101.0, 99.0, 100.0), (100.0, 100.5, 99.5, 100.0)], pair)       # one wide bar triggers BOTH legs
+    assert r2.trades == [] and r2.counters["oca_both_triggered"] == 1
+    r3 = run([SIG, (100.1, 100.3, 99.7, 100.0), (100.0, 100.3, 99.2, 99.5), (99.5, 99.6, 99.0, 99.2)], pair)
+    assert len(r3.trades) == 1 and r3.trades[0].side == -1 and r3.trades[0].fill_idx == 2   # lower leg triggers on bar 2 only
+
+
+def test_stop_order_expires_and_oco_second_leg_is_validated():
+    r = run([SIG, (100.1, 100.3, 99.9, 100.1), (100.1, 100.3, 99.9, 100.1), (100.1, 100.3, 99.9, 100.1)],
+            [(0, Entry(1, kind="stop", price=100.9, stop=99.4, expiry_bars=2, key="L"))])
+    assert r.trades == [] and r.counters["limit_expired_unfilled"] == 1
+    bad = [(0, Entry(1, kind="stop", price=100.6, stop=99.4, key="L", oca="g")), (0, Entry(-1, kind="stop", price=99.4, stop=99.0, key="S", oca="g"))]   # sell stop BELOW price: wrong side
+    r2 = run([SIG, (100.1, 100.9, 99.9, 100.7), (100.7, 101.0, 100.5, 100.9)], bad)
+    assert r2.counters.get("rejected_POSITION_OR_ORDER_OPEN", 0) == 1 and len(r2.trades) == 1

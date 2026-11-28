@@ -1,0 +1,36 @@
+# FundingPips 2-Step Standard rule versions (PUBLIC published rules; research/14 holds the provenance of each value).
+# Private account facts (current balance, purchase date, add-ons, current phase) live in configs/local/fundingpips_account.yaml (git-ignored).
+# status: PDF = official Terms-of-Use PDF verified 2026-11-28 | OWNER = owner's statement, not in PDF | UNVERIFIED = needs the help pages.
+default_version: current_2step_standard
+versions:
+  current_2step_standard:
+    initial_balance: 10000.0
+    overall_floor_pct: 10.0            # PDF; static, of INITIAL size
+    floor_mode: static
+    touch_is_breach: true              # OWNER (conservative)
+    daily_loss_pct: 5.0                # PDF
+    daily_reference: higher_of_balance_equity   # PDF: "higher value between equity and balance" at the start of the day
+    daily_includes_floating: true      # PDF
+    platform_clock: EET_USDST          # OWNER (UTC+2 winter / UTC+3 summer, US DST dates = assumption A1); PDF says "CE(S)T/server" -> see research/14 row 5
+    min_trading_days: 3                # PDF
+    trading_day_definition: opened     # UNVERIFIED (opened | closed | opened_and_closed)
+    inactivity_days: 30                # PDF ("inactive for 30 days"); definition OWNER
+    require_flat_for_pass: true        # OWNER, UNVERIFIED
+    max_trading_days: null             # no deadline (PDF/OWNER)
+    phases:
+      - {name: phase1, target_pct: 8.0, start: current}      # target 10% variant exists in the PDF; owner's account is 8%
+      - {name: phase2, target_pct: 5.0, start: fresh}        # "fresh $10,000" OWNER
+    phase_gap_trading_days: {p1_to_p2: 1, p2_to_master: 2}   # p2->master: "reviewed within two working days" (PDF); p1->p2 UNVERIFIED
+    master:
+      same_limits_as_evaluation: true  # ASSUMED
+      max_single_loss_pct: 3.0         # PDF (Master only)
+      news_profit_exclusion_minutes: 5 # PDF; not modellable (no calendar)
+      lot_exposure_limit: null         # none for 10k Master (PDF)
+    commission_rt_per_lot: {XAUUSD: 5.0, EURUSD: 5.0, NDX100: 0.0}    # PDF "round turn"; indices commission-free
+    commission_stress_rt_per_lot: {XAUUSD: 10.0, EURUSD: 10.0, NDX100: 5.0}   # D-024 stress cases (verify vs MT5 history)
+    leverage: {XAUUSD: 30, EURUSD: 100, NDX100: 20}
+    conduct_internal: {max_risk_per_trade_pct: 1.0, min_hold_seconds: 300, max_trades_per_day: 6, no_entry_first_minutes_after_reopen: 30,
+                       no_entry_minutes_before_weekend_close: 60, avoid_rollover_window_ny: ["16:30", "18:30"]}   # OUR conservative thresholds, not the firm's
+  legacy_pre_2026_09_28:
+    inherits: current_2step_standard
+    status: "UNVERIFIED - differences unknown until the owner confirms the purchase date and pastes the Legacy Rules page"

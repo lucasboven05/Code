@@ -54,13 +54,19 @@ class Context:
         self._e = e
 
     def completed(self, tf: int) -> bool:
-        """True if a new `tf` bar was completed exactly at this decision."""
+        """True if a new `tf` bar was completed exactly at this decision (always True for the base timeframe itself)."""
         e = self._e
+        if tf == e.base.tf_seconds:
+            return True
         k = e.htf[tf].completed_count[self.i]
         return k > (e.htf[tf].completed_count[self.i - 1] if self.i > 0 else 0)
 
     def tf(self, tf: int) -> TFView:
         e = self._e
+        if tf == e.base.tf_seconds:                       # the base timeframe is its own signal timeframe: bars up to and incl. i
+            b = e.base_ro
+            k = self.i + 1
+            return TFView(b["o"][:k], b["h"][:k], b["l"][:k], b["c"][:k], b["t"][:k], b["vol"][:k], k, tf, int(e.base.t_server[self.i]) + tf)
         a = e.htf_ro[tf]
         k = int(e.htf[tf].completed_count[self.i])
         last_end = int(e.htf[tf].end_server[k - 1]) if k else 0
@@ -69,14 +75,14 @@ class Context:
     def feature(self, name: str, lag: int = 0) -> float:
         e = self._e
         arr, tf = e.feats[name]
-        idx = self.i if tf is None else int(e.htf[tf].completed_count[self.i]) - 1
+        idx = self.i if (tf is None or tf == e.base.tf_seconds) else int(e.htf[tf].completed_count[self.i]) - 1
         idx -= lag
         return float(arr[idx]) if 0 <= idx < len(arr) else float("nan")
 
     def feature_series(self, name: str, n: int | None = None):
         e = self._e
         arr, tf = e.feats[name]
-        end = self.i + 1 if tf is None else int(e.htf[tf].completed_count[self.i])
+        end = self.i + 1 if (tf is None or tf == e.base.tf_seconds) else int(e.htf[tf].completed_count[self.i])
         out = arr[:end]
         return out if n is None else out[-n:]
 
@@ -89,7 +95,7 @@ class _Pos:
 
 
 class _Pending:
-    __slots__ = ("entry", "signal_idx", "signal_time", "active_idx", "intended")
+    __slots__ = ("entry", "signal_idx", "signal_time", "active_idx", "intended", "alts")
 
 
 @dataclass
@@ -153,6 +159,8 @@ class Engine:
         self.sp_ext = (base.spread_max if cfg.spread_mode == "max" else base.spread) * cfg.spread_mult
         self.htf, self.htf_ro, self.feats = {}, {}, {}
         for tf in strategy.timeframes:
+            if tf == base.tf_seconds:
+                continue                                   # alias of the base timeframe: served from the base arrays
             a = aggregate(base, tf)
             self.htf[tf] = a
             ro = {"o": a.o, "h": a.h, "l": a.l, "c": a.c, "t": a.t, "vol": a.vol}
@@ -163,8 +171,9 @@ class Engine:
                        "vol": base.vol.view(), "spread": base.spread.view()}
         for a in base_arrays.values():          # read-only VIEWS: strategies/features cannot alter the caller's data
             a.setflags(write=False)
+        self.base_ro = base_arrays
         for fd in strategy.features():
-            if fd.tf is None:
+            if fd.tf is None or fd.tf == base.tf_seconds:
                 arr = np.asarray(fd.fn(base_arrays), dtype=float)
                 assert len(arr) == n, f"feature {fd.name} length mismatch"
             else:
@@ -222,6 +231,42 @@ class Engine:
                 return ("exit", px, "stop", spe, slip)
         return ("none",)
 
+    def _attempt(self, e, i, o, h, l, spo, spe, pen, t, active_idx, counters):
+        """Fill attempt for one entry on bar i -> (fill_price, kind, entry_slip) or None. Longs buy at ASK, shorts sell at BID."""
+        cfg, side = self.cfg, e.side
+        if e.kind == "market":
+            slip = self._slip(spo)
+            return (o + spo + slip if side > 0 else o - slip), "open", slip
+        P = e.price
+        if e.kind == "stop":                                 # breakout entry: adverse slippage, gap fills at the (worse) open
+            slip = self._slip(spo)
+            if side > 0:
+                if o + spo >= P:
+                    return o + spo + slip, "open", slip
+                if h + spe >= P + pen:
+                    return P + slip, "mid", slip
+            else:
+                if o <= P:
+                    return o - slip, "open", slip
+                if l <= P - pen:
+                    return P - slip, "mid", slip
+            return None
+        fill, kind = None, "mid"                             # limit
+        if side > 0:
+            if o + spo <= P:
+                fill, kind = o + spo, "open"
+            elif l + spe <= P - pen:
+                fill = P
+        else:
+            if o >= P:
+                fill, kind = o, "open"
+            elif h >= P + pen:
+                fill = P
+        if fill is not None and hash01(cfg.seed, t, "limitfill", active_idx) >= cfg.limit_fill_prob:
+            counters["limit_touch_not_filled"] += 1
+            return None
+        return (fill, kind, 0.0) if fill is not None else None
+
     # ------------------------------------------------------------------ main loop
     def run(self) -> RunResult:
         base, cfg, strat = self.base, self.cfg, self.strategy
@@ -253,28 +298,18 @@ class Engine:
                     counters["cancelled_force_flat"] += 1
                     pending = None
                 else:
-                    side, fill, kind, gap = e.side, None, "mid", False
-                    if e.kind == "market":
-                        slip = self._slip(spo)
-                        fill = o + spo + slip if side > 0 else o - slip
-                        kind, es = "open", slip
-                    else:
-                        P, es = e.price, 0.0
-                        touched = False
-                        if side > 0:
-                            if o + spo <= P:
-                                fill, touched, kind = o + spo, True, "open"
-                            elif l + spe <= P - pen:
-                                fill, touched = P, True
-                        else:
-                            if o >= P:
-                                fill, touched, kind = o, True, "open"
-                            elif h >= P + pen:
-                                fill, touched = P, True
-                        if touched and hash01(cfg.seed, t, "limitfill", pending.active_idx) >= cfg.limit_fill_prob:
-                            counters["limit_touch_not_filled"] += 1
-                            fill = None
-                    if fill is not None:
+                    fills = []
+                    for cand in [pending.entry] + list(pending.alts):
+                        r = self._attempt(cand, i, o, h, l, spo, spe, pen, t, pending.active_idx, counters)
+                        if r is not None:
+                            fills.append((cand, r))
+                    if len(fills) > 1:                       # both legs of an OCO triggered in one bar: order unknowable -> no trade
+                        signals.append(SignalRecord(i, t, e.key, "entry", "cancelled:oca_both_triggered"))
+                        counters["oca_both_triggered"] += 1
+                        pending, fills = None, []
+                    if fills:
+                        e, (fill, kind, es) = fills[0]
+                        side = e.side
                         ok = (e.stop < fill) if side > 0 else (e.stop > fill)
                         risk = abs(fill - e.stop)
                         if not ok:
@@ -291,14 +326,15 @@ class Engine:
                             pos.entry_idx, pos.key, pos.max_hold, pos.fill_kind = i, e.key, e.max_hold_bars, kind
                             pos.entry_spread, pos.entry_slip = spo, es
                             pos.signal_idx, pos.signal_time = pending.signal_idx, pending.signal_time
-                            pos.submit_time, pos.intended = pending.signal_time, pending.intended
+                            pos.submit_time = pending.signal_time
+                            pos.intended = e.price if e.kind in ("limit", "stop") else pending.intended
                             pos.flags, pos.meta, pos.exit_now = {}, dict(e.meta), None
                             if kind == "mid":
                                 pos.flags["mid_bar_limit_fill"] = True
                             pending = None
                             signals.append(SignalRecord(i, t, e.key, "entry", "filled"))
-                    # expiry
-                    if pending is not None and e.kind == "limit" and e.expiry_bars is not None \
+                    # expiry (limit / stop orders live `expiry_bars` bars)
+                    if pending is not None and e.kind in ("limit", "stop") and e.expiry_bars is not None \
                             and i >= pending.active_idx + e.expiry_bars - 1:
                         signals.append(SignalRecord(i, t, e.key, "entry", "expired"))
                         counters["limit_expired_unfilled"] += 1
@@ -367,6 +403,15 @@ class Engine:
                     reason = None
                     if i >= n - 1:
                         reason = "NO_NEXT_BAR"
+                    elif pending is not None and a.oca and pending.entry.oca == a.oca and pending.signal_idx == i and not pending.alts \
+                            and a.side != pending.entry.side and a.key and a.key not in seen_keys \
+                            and ((a.side > 0 and a.stop < c) or (a.side < 0 and a.stop > c)) \
+                            and (a.target is None or (a.side > 0 and a.target > c) or (a.side < 0 and a.target < c)):
+                        pending.alts.append(a)                      # second leg of an OCO pair created in this same decision
+                        seen_keys.add(a.key)
+                        counters["signals_accepted"] += 1
+                        signals.append(SignalRecord(i, ctx.now, a.key, "entry", "accepted:oco_leg", stage="decision"))
+                        continue
                     elif pos is not None or pending is not None:
                         reason = "POSITION_OR_ORDER_OPEN"
                     elif a.key and a.key in seen_keys:
@@ -386,9 +431,9 @@ class Engine:
                         signals.append(SignalRecord(i, ctx.now, a.key, "entry", "rejected:" + reason, stage="decision"))
                         continue
                     p = _Pending()
-                    p.entry, p.signal_idx, p.signal_time = a, i, ctx.now
+                    p.entry, p.signal_idx, p.signal_time, p.alts = a, i, ctx.now, []
                     p.active_idx = i + 1 + cfg.entry_delay_bars
-                    p.intended = a.price if a.kind == "limit" else c
+                    p.intended = a.price if a.kind in ("limit", "stop") else c
                     pending = p
                     if a.key:
                         seen_keys.add(a.key)

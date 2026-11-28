@@ -1,7 +1,6 @@
-# Instrument metadata. Values from owner's screenshots are UNVERIFIED until `tools/mt5_export check` output replaces them.
-# `null` = UNKNOWN. Position sizing REFUSES to compute lots while required fields are null (MASTER_SPEC 14).
-# No broker name / account type / balance in this committed file (DECISIONS D-014).
-schema_version: 2
+# Instrument metadata. Contract specs from owner screenshots (UNVERIFIED until the exporter confirms); commissions/leverage PUBLISHED by the prop firm (research/14).
+# `null` = UNKNOWN. No account balance / purchase data here (private -> configs/local).
+schema_version: 3
 instruments:
   XAUUSD:
     asset_class: metal_spot_cfd
@@ -13,7 +12,6 @@ instruments:
     lot_min: 0.01
     lot_step: 0.01
     lot_max: 5
-    commission_per_lot_round_turn: null
     typical_spread_price: null
     trading_hours_note: server clock Mon 01:01-23:59, Tue-Thu 01:00-23:59, Fri 01:00-23:49
     volume_type: tick
@@ -26,13 +24,17 @@ instruments:
     currency_profit: USD
     currency_margin: USD
     chart_mode: bid
-    commission_per_lot_per_side_or_unknown: 5.0
-    commission_basis: displayed 5 USD per lot ("in deals"); per-side vs round-turn UNVERIFIED
+    commission_basis: 'published (FundingPips 2-Step terms PDF, section 4.1): $5 per standard lot ROUND TURN (RAW spreads);
+      stress case $10; verify against MT5 history'
     swap_long_points: -74.2188
     swap_short_points: 26.4072
     triple_swap_day: Wednesday
     tick_value_displayed_by_app: 0.01
     specs_source: owner MT5 mobile screenshots 2026-11-27 (UNVERIFIED until tools/mt5_export 'check' confirms)
+    commission_rt_per_lot: 5.0
+    commission_rt_per_lot_stress: 10.0
+    leverage: 30
+    tradingview_symbol_owner: FX:XAUUSD (prefix meaning UNVERIFIED)
   NAS100:
     asset_class: equity_index_cfd
     broker_symbol: NDX100
@@ -43,7 +45,6 @@ instruments:
     lot_min: 0.01
     lot_step: 0.01
     lot_max: 10
-    commission_per_lot_round_turn: null
     typical_spread_price: null
     trading_hours_note: server clock Mon-Thu 01:00-23:59, Fri 01:00-23:49
     volume_type: tick
@@ -56,8 +57,8 @@ instruments:
     currency_profit: USD
     currency_margin: USD
     chart_mode: bid
-    commission_per_lot_per_side_or_unknown: null
-    commission_basis: amount not visible in screenshot; wording "in/out deals"
+    commission_basis: 'published (FundingPips 2-Step terms PDF, section 4.1): $0 per standard lot ROUND TURN (RAW spreads);
+      stress case $5; verify against MT5 history'
     swap_long: -7.668
     swap_short: 1.112
     swap_type: percentage terms
@@ -65,6 +66,10 @@ instruments:
     tick_size_displayed_by_app: 0.0
     tick_value_displayed_by_app: 0.0
     specs_source: owner MT5 mobile screenshots 2026-11-27 (UNVERIFIED until tools/mt5_export 'check' confirms)
+    commission_rt_per_lot: 0.0
+    commission_rt_per_lot_stress: 5.0
+    leverage: 20
+    tradingview_symbol_owner: IG:NASDAQ (prefix meaning UNVERIFIED)
   EURUSD:
     asset_class: fx_spot
     broker_symbol: EURUSD
@@ -75,7 +80,6 @@ instruments:
     lot_min: 0.01
     lot_step: 0.01
     lot_max: 20
-    commission_per_lot_round_turn: null
     typical_spread_price: null
     trading_hours_note: server clock Mon-Thu 00:00-24:00, Fri 00:00-23:49
     volume_type: tick
@@ -88,12 +92,16 @@ instruments:
     currency_profit: USD
     currency_margin: EUR
     chart_mode: bid
-    commission_per_lot_per_side_or_unknown: 5.0
-    commission_basis: displayed 5 USD per lot; per-side vs round-turn UNVERIFIED
+    commission_basis: 'published (FundingPips 2-Step terms PDF, section 4.1): $5 per standard lot ROUND TURN (RAW spreads);
+      stress case $10; verify against MT5 history'
     swap_long_points: -9.3444
     swap_short_points: 0.872
     triple_swap_day: Wednesday
     specs_source: owner MT5 mobile screenshots 2026-11-27 (UNVERIFIED until tools/mt5_export 'check' confirms)
+    commission_rt_per_lot: 5.0
+    commission_rt_per_lot_stress: 10.0
+    leverage: 100
+    tradingview_symbol_owner: FX:EURUSD (prefix meaning UNVERIFIED)
 account:
   currency: USD
   equity_note: 'real balance is private: configs/local/account.yaml (git-ignored). Research placeholder 10000 only inside
