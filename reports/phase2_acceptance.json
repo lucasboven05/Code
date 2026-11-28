@@ -1,6 +1,6 @@
 {
   "pytest_totals": {
-    "passed": 403,
+    "passed": 422,
     "failed": 0,
     "skipped": 0
   },
@@ -55,13 +55,18 @@
       "failed": 0,
       "skipped": 0
     },
+    "test_live_state_machine": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
     "test_mt5_export_tool": {
       "passed": 32,
       "failed": 0,
       "skipped": 0
     },
     "test_pine": {
-      "passed": 9,
+      "passed": 14,
       "failed": 0,
       "skipped": 0
     },
@@ -131,7 +136,7 @@
   "criteria": {
     "A1": {
       "pass": true,
-      "evidence": "403 passed, 0 failed, 0 skipped"
+      "evidence": "422 passed, 0 failed, 0 skipped"
     },
     "A2": {
       "pass": true,
@@ -179,7 +184,7 @@
     },
     "A5": {
       "pass": true,
-      "evidence": "99/99 mutants killed"
+      "evidence": "114/114 mutants killed"
     },
     "A9": {
       "pass": true,
@@ -219,9 +224,13 @@
     },
     "A23": {
       "pass": true,
-      "evidence": "9 Pine tests passed (scripts in sync with the shared engine, offline parse, non-repainting/confirmed-bar lint, lint self-test). Compile status in TradingView: UNVERIFIED."
+      "evidence": "14 Pine tests passed (scripts in sync with the shared engine, offline parse, non-repainting/confirmed-bar lint, lint self-test). Compile status in TradingView: UNVERIFIED."
+    },
+    "A24": {
+      "pass": true,
+      "evidence": "14 state-machine/arbiter/risk-gate/journal tests passed (exact transitions, expiry, invalidation, whipsaw, gaps, missed entry, idempotence, random-walk invariants); live mutants killed 15/15. EXPERIMENTAL: no performance was computed; Pine behaviour is UNVERIFIED (mirrors this reference)."
     }
   },
   "phase2_internal_pass": true,
-  "elapsed_s": 844.9
+  "elapsed_s": 1066.1
 }

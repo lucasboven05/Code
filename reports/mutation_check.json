@@ -1,6 +1,6 @@
 {
-  "mutants": 99,
-  "killed": 99,
+  "mutants": 114,
+  "killed": 114,
   "details": [
     {
       "mutant": "long market entry pays BID instead of ASK",
@@ -496,6 +496,81 @@
       "mutant": "daily loss cap ignored",
       "killed": true,
       "killed_by": "FAILED tests/test_exec_known_answer.py::test_daily_trade_cap_and_daily_loss_cap"
+    },
+    {
+      "mutant": "LIVE: WAIT FOR ENTRY expiry off by one bar",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_expiry_boundary_is_exact - asse..."
+    },
+    {
+      "mutant": "LIVE: invalidation counted on an unfinished bar",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_invalidation_only_counts_on_a_confirmed_bar_and_whipsaw_cancels"
+    },
+    {
+      "mutant": "LIVE: whipsaw (both stop levels crossed) not cancelled",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_invalidation_only_counts_on_a_confirmed_bar_and_whipsaw_cancels"
+    },
+    {
+      "mutant": "LIVE: stop-order gap-through filled at the level instead of the open",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_stop_order_gap_within_tolerance_fills_at_the_open_and_beyond_it_"
+    },
+    {
+      "mutant": "LIVE: pending-order chase tolerance disabled",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_stop_order_gap_within_tolerance_fills_at_the_open_and_beyond_it_"
+    },
+    {
+      "mutant": "LIVE: market trigger enters at the signal close instead of the NEXT open",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_market_trigger_uses_the_next_open_and_applies_the_chase_and_actu"
+    },
+    {
+      "mutant": "LIVE: same-bar stop+target resolved in favour of the target",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_management_stop_first_time_exit_clock_exit_and_unrealised_r"
+    },
+    {
+      "mutant": "LIVE: setups armed on an unfinished bar",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_developing_states_follow_the_live_flags_and_never_bypass_the_clo"
+    },
+    {
+      "mutant": "LIVE: terminal state shown one bar too long",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_stop_order_setup_waits_triggers_manages_and_reaches_the_target_w"
+    },
+    {
+      "mutant": "LIVE: net R:R ignores estimated costs",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_risk_gate_formulas_priorities_staleness_and_sizing"
+    },
+    {
+      "mutant": "LIVE: arbitration picks one of several actionable candidates instead of abstaining",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_arbitration_abstains_on_multiple_actionable_candidates_and_is_al"
+    },
+    {
+      "mutant": "LIVE: daily limit uses balance only (not the higher of balance and equity)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_risk_gate_formulas_priorities_staleness_and_sizing"
+    },
+    {
+      "mutant": "LIVE: floor safeguard missing from allowed risk",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_risk_gate_formulas_priorities_staleness_and_sizing"
+    },
+    {
+      "mutant": "LIVE: stale risk inputs no longer block",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_risk_gate_formulas_priorities_staleness_and_sizing"
+    },
+    {
+      "mutant": "LIVE: journal expectancy ignores costs",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_state_machine.py::test_journal_parse_and_metrics_from_explicit_lines"
     }
   ]
 }
