@@ -1,0 +1,19 @@
+# Prop-firm challenge rules (generic structure; committed). Real/private numbers go to configs/local/challenge.yaml (git-ignored).
+# Items marked UNCONFIRMED are modelled as switches; the owner must confirm them with the firm's rules page before results are trusted.
+initial_balance: 10000.0
+start_balance: null            # balance at the start of the evaluated period (owner's current balance -> local file)
+profit_target: 10800.0         # absolute level (= +8% of initial)
+floor: 9000.0                  # overall failure level (= -10% of initial); equity at or below fails
+floor_mode: static             # static | trailing_balance                                     (UNCONFIRMED)
+daily_loss_pct: 5.0
+daily_amount_base: initial_balance   # initial_balance | day_start_balance | day_start_equity   (UNCONFIRMED)
+daily_reference: day_start_balance   # day_start_balance | day_start_equity                      (UNCONFIRMED)
+daily_includes_floating: true  # firms normally count open (floating) loss                      (UNCONFIRMED)
+daily_reset_server_hour: 0     # 0 = broker midnight (= 17:00 New York); 1 ~ CE(S)T midnight    (UNCONFIRMED)
+target_on: balance             # balance (closed trades)                                         (UNCONFIRMED)
+min_trading_days: 0            #                                                                 (UNCONFIRMED)
+max_trading_days: null         # time limit; null = none                                         (UNCONFIRMED)
+# own risk-management safeguards (not firm rules)
+internal_daily_stop_pct: 3.0   # stop opening trades after losing this % of initial balance in a day
+safeguard_distance_frac: 0.5   # a full stop-out may use at most half of the remaining floor / daily allowance
+stop_after_target: true

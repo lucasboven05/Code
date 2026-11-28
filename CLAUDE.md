@@ -33,7 +33,10 @@ Every doc that mentions a feature must use these words, and `research/EVIDENCE_R
 - Raw data in `data/raw/` is immutable (read-only, checksummed in `data/manifest/`). Raw/licensed data is git-ignored; manifests are committed.
 - Every experiment is logged in `experiments/registry.csv` *before* its results are read (needed for multiple-testing correction).
 - Execution model lives in `src/execution/` and is independent of strategy code. Same-bar stop+target ⇒ stop first unless lower-timeframe data resolves it.
-- Prefix-invariance + future-leakage tests must pass before any strategy result is trusted.
+- Prefix-invariance + future-leakage tests must pass before any strategy result is trusted: every strategy must be registered in `src/strategies/registry.py` (the gate runs automatically). Strategies receive no data at construction and see only COMPLETED bars via `ctx`.
+- No research run (any segment but `infrastructure_test`) before `configs/frozen_validation.lock.yaml` exists; synthetic data can never be classified. `C1` is never used without `C9` (DSR) — null calibration shows why.
+- Prop-challenge work (`src/risk/challenge.py`, research/13): out-of-sample trades only; evaluations are registered; entry parameters are never tuned to pass a challenge simulation; report default AND strict daily-loss interpretations until the firm's rules are confirmed; owner's balance/targets only via `configs/local/`.
+- Model commission at BOTH $5 and $10 round-turn per lot until the owner confirms; acceptance uses $10. Never assume exact Python/Pine parity across different price feeds.
 - Prefer small transparent implementations over frameworks. No deep learning/RL. ML only if it beats a simple baseline out-of-sample.
 - Acceptance criteria are fixed in `research/05_validation_methodology.md` §8 *before* results exist. Never relax them because a candidate fails.
 

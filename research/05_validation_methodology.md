@@ -95,3 +95,18 @@ Every report header lists: git commit, config hash, data manifest hash(es), depe
 - Deflated Sharpe: `SR₀ = √V[{SR_n}] · ((1−γ)·Φ⁻¹(1−1/N) + γ·Φ⁻¹(1−1/(N·e)))`, γ = Euler–Mascheroni; `DSR = PSR(SR₀)`.
   (`UNVERIFIED — written from memory; must be checked against SSRN 2460551 and unit-tested on a published numerical example before use.`)
 - CSCV/PBO: split into S blocks, enumerate C(S,S/2) train/test splits, rank-logit of the in-sample-best config's out-of-sample rank; PBO = P(logit ≤ 0).
+
+
+## 13. AMENDMENT 2026-11-28 — depth-adaptive scheme, freeze lock, commission case (frozen before any strategy run)
+Requested by the owner: "if data availability requires changes to the validation methodology, document and freeze them before inspecting performance."
+1. **Depth rule table (pre-registered; implemented in `src/validation/gate.py::DEPTH_RULES`, tested).** Common M1 window depth D (years) after QC:
+   | D | scheme | best attainable class |
+   |---|---|---|
+   | ≥ 8 | 36-month initial train, 6-month blocks (§2) | HISTORICALLY VALIDATED |
+   | 5 – 8 | 24-month initial train, 6-month blocks; C7 (≥6 OOS half-years) may be unreachable → then capped | HISTORICALLY VALIDATED (if C7 reachable) else PROMISING |
+   | 3 – 5 | 18-month initial train, 3-month blocks, 5-day embargo; holdout < ~1 year | PROMISING BUT UNVALIDATED |
+   | < 3 | no walk-forward claims; descriptive, cost-model and infrastructure work only | RESEARCH ONLY |
+   **No row relaxes any threshold in §8**; shallow data only lowers the attainable class.
+2. **Freeze lock.** `freeze_validation()` writes `configs/frozen_validation.lock.yaml` (partition dates, scheme, data hash, code commit, hash of `research/05` + `configs/validation.yaml`). `run_grid()` **refuses every research run** (any segment except `infrastructure_test`) while the lock is absent, or if the criteria/config hashes or the dataset changed afterwards.
+3. **Commission.** Both $5 and $10 round-turn per lot are always run; **acceptance (C1–C14) is evaluated on the $10 case** until the owner confirms the structure (a conservative choice, not a relaxation).
+4. **Trial counting reaffirmed by measurement.** Null calibration (`reports/null_calibration.json`): selecting the best of 6 noise strategies and testing it with C1 alone gives a false-positive rate of **33% (gross) / 20% (net)**; with the C9 DSR gate it falls to **1.7% / 0%**. C1 must never be used without C9.

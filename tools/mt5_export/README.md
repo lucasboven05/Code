@@ -1,5 +1,7 @@
 # APEX MT5 Export Tool — beginner guide (Windows)
 
+> **Looking for the most detailed step-by-step version (with exact folders, where to type, and how to send the two `share_safe` folders)? See `docs/BEGINNER_MT5_EXPORT_GUIDE.md` (also included in the zip as `BEGINNER_GUIDE.md`).**
+
 This tool **only reads** data from the MetaTrader 5 (MT5) program already open on your PC and saves it in a folder on your PC.
 Nothing is sent over the internet by the tool.
 

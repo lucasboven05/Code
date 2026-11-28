@@ -1,0 +1,110 @@
+{
+  "provider": "Binance Vision (data.binance.vision)",
+  "instrument_type": "USD-M perpetual futures, crypto venue (NOT the owner's CFDs)",
+  "symbols": [
+    "XAUUSDT",
+    "PAXGUSDT"
+  ],
+  "timeframe": "1m klines (monthly zips)",
+  "date_range": "2025-12 .. 2026-10",
+  "timezone": "UTC (24/7 market)",
+  "volume_type": "exchange base-asset volume",
+  "price_basis": "last trade (no bid/ask)",
+  "adjustments": "none",
+  "spread_data": "none",
+  "licence": "CC BY-NC-SA 4.0 + Binance Vision Dataset Terms: personal non-production backtesting research permitted; no redistribution of data; derived work must credit Binance Vision and stay CC BY-NC-SA",
+  "checksum_source": "published .CHECKSUM files compared at download (all 22 matched)",
+  "downloaded_utc": "2026-11-27T23:59:14+00:00",
+  "provenance": "THIRD_PARTY_PROXY",
+  "use": "plumbing + feed-difference exercise only; no strategy performance",
+  "files": {
+    "data/raw/third_party/binance_vision/PAXGUSDT/PAXGUSDT-1m-2025-12.zip": {
+      "bytes": 1596855,
+      "sha256": "816fac6589f3dffce95414c5b99c8ef1868a14efbdcf75338512525276bdd111"
+    },
+    "data/raw/third_party/binance_vision/PAXGUSDT/PAXGUSDT-1m-2026-01.zip": {
+      "bytes": 1691367,
+      "sha256": "dc0884a8f23bb28489beb2fe0f8dc70622ace7868792b531c02610cbcc19f520"
+    },
+    "data/raw/third_party/binance_vision/PAXGUSDT/PAXGUSDT-1m-2026-02.zip": {
+      "bytes": 1589689,
+      "sha256": "c3882b77b6a0afaac4f13fc86f5b6714583e54f904cc624b23589e1c3e29c628"
+    },
+    "data/raw/third_party/binance_vision/PAXGUSDT/PAXGUSDT-1m-2026-03.zip": {
+      "bytes": 1732837,
+      "sha256": "da96e6e34a30dd7d5f8172abb384818c221527e2691e29a50d60c56e7ec92e34"
+    },
+    "data/raw/third_party/binance_vision/PAXGUSDT/PAXGUSDT-1m-2026-04.zip": {
+      "bytes": 1572998,
+      "sha256": "1d770a2c561df85f46a39d0f9f99c61ed75bc07293a391759b654aa1c7e0f0f9"
+    },
+    "data/raw/third_party/binance_vision/PAXGUSDT/PAXGUSDT-1m-2026-05.zip": {
+      "bytes": 1571321,
+      "sha256": "c2f11e065aed12d74a67131ac22bc203cce2c39c4eb0025f2962beba692bfaca"
+    },
+    "data/raw/third_party/binance_vision/PAXGUSDT/PAXGUSDT-1m-2026-06.zip": {
+      "bytes": 1558848,
+      "sha256": "f721ca4e2c65080dcce3566ff413527e99214a8fac6ae398eff5e7f8ab110e0e"
+    },
+    "data/raw/third_party/binance_vision/PAXGUSDT/PAXGUSDT-1m-2026-07.zip": {
+      "bytes": 1559477,
+      "sha256": "72cee9d5a3d268132369f89f809fa16c7a857935dbb1c2f5170b7b63d6d1fa43"
+    },
+    "data/raw/third_party/binance_vision/PAXGUSDT/PAXGUSDT-1m-2026-08.zip": {
+      "bytes": 1580487,
+      "sha256": "56267c963e8ede51baaddf616c43fc780a00372a26d1adb484bd42ce8636f0f2"
+    },
+    "data/raw/third_party/binance_vision/PAXGUSDT/PAXGUSDT-1m-2026-09.zip": {
+      "bytes": 1511055,
+      "sha256": "a935c9d7832b4ac6d06c4c34632125958938e3984e48fecbe4ea2978bf73d89e"
+    },
+    "data/raw/third_party/binance_vision/PAXGUSDT/PAXGUSDT-1m-2026-10.zip": {
+      "bytes": 1546284,
+      "sha256": "689e3be241e167d8593124465c48bf2b491fdf7b63c11e9968f72fd143c2b106"
+    },
+    "data/raw/third_party/binance_vision/XAUUSDT/XAUUSDT-1m-2025-12.zip": {
+      "bytes": 652242,
+      "sha256": "ed732c93d5cf892ddb3ad4e483a1f2d4de5d5fd9e38c0be5fe49f96a9002ca57"
+    },
+    "data/raw/third_party/binance_vision/XAUUSDT/XAUUSDT-1m-2026-01.zip": {
+      "bytes": 1516336,
+      "sha256": "95fa017a7953f764de09331803d8229fa7ce97ba36588295654c18a7e692f7c8"
+    },
+    "data/raw/third_party/binance_vision/XAUUSDT/XAUUSDT-1m-2026-02.zip": {
+      "bytes": 1603900,
+      "sha256": "9392c853fdeb8360885ac34a43a8fc3c2268528b44baac542b08cd03bd13e5d6"
+    },
+    "data/raw/third_party/binance_vision/XAUUSDT/XAUUSDT-1m-2026-03.zip": {
+      "bytes": 1771023,
+      "sha256": "538cd1df26046e65d13da27ac6b1ee39da6e2bcd16289cce5130d7411e47bd8e"
+    },
+    "data/raw/third_party/binance_vision/XAUUSDT/XAUUSDT-1m-2026-04.zip": {
+      "bytes": 1645190,
+      "sha256": "f4b4dbcb81e99b47800b10c07d54bc55a3b2df925b587f033d5b5d410a2104a1"
+    },
+    "data/raw/third_party/binance_vision/XAUUSDT/XAUUSDT-1m-2026-05.zip": {
+      "bytes": 1673933,
+      "sha256": "8602d5a9a07753de61788f01f5f4e5b3d3a10142c7fe91be35aef187cd3b52fe"
+    },
+    "data/raw/third_party/binance_vision/XAUUSDT/XAUUSDT-1m-2026-06.zip": {
+      "bytes": 1675903,
+      "sha256": "d6795c80419b2017b5e4c0e5ebb784b43469e7a511429248aa8be61d799770d0"
+    },
+    "data/raw/third_party/binance_vision/XAUUSDT/XAUUSDT-1m-2026-07.zip": {
+      "bytes": 1727144,
+      "sha256": "590a20bfb88a9b509175a3895f81f1aed0a03d0bb1d0b6d000cdc003af7a2455"
+    },
+    "data/raw/third_party/binance_vision/XAUUSDT/XAUUSDT-1m-2026-08.zip": {
+      "bytes": 1732861,
+      "sha256": "cc2c746371e88aabf9b9808ddc88867117bdaf68e875e54156b4a68d51a7fc1d"
+    },
+    "data/raw/third_party/binance_vision/XAUUSDT/XAUUSDT-1m-2026-09.zip": {
+      "bytes": 1688317,
+      "sha256": "4d7817d708acba3011205c78cd228e09932ab8b008d03f9e3573a18aacc0f725"
+    },
+    "data/raw/third_party/binance_vision/XAUUSDT/XAUUSDT-1m-2026-10.zip": {
+      "bytes": 1722078,
+      "sha256": "396bae78baefcaea65dbcd8e35fcc99aa759c2f8443eb75e6f0b0c0c76f78ea1"
+    }
+  }
+}

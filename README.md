@@ -2,7 +2,7 @@
 
 A research-first quantitative trading project for **XAUUSD (Gold)**, **NAS100/US100** and **EURUSD**, intraday, with a TradingView Pine Script v6 indicator as the eventual end product.
 
-> **Honest status (see STATUS.md):** Phase 0 and Phase 1 (environment + research design) are complete and Phase 2 has started (MT5 data-export tool + position sizing built; the exporter is tested only against a synthetic fake, **not yet on a real MT5 terminal**). **No backtest has been run. No edge has been found or claimed.** Nothing in this repository is trading advice or a profitable system. The project may conclude that no robust edge exists; that is an acceptable outcome.
+> **Honest status (see STATUS.md):** Phases 0–2 are complete (research design, then a tested research lab: bid/ask execution simulator, look-ahead detection, experiment registry, validation gates, statistics, portfolio and prop-challenge engines, MT5 exporter). The exporter has **not yet run on a real MT5 terminal** and the lab has not yet been run on Windows. **No strategy has been evaluated on market data. No edge has been found or claimed, and there is no challenge pass probability.** Phase 3 waits for the owner's broker data. Nothing in this repository is trading advice or a profitable system. The project may conclude that no robust edge exists; that is an acceptable outcome.
 
 ## What this project does, in plain language
 Most trading indicators look great on a chart and fail with real money. This project tries to avoid that by: (1) defining every strategy with exact mathematical rules, (2) testing it on data the strategy never saw, (3) charging realistic trading costs (spread, slippage, commission), (4) counting how many things we tried so luck is not mistaken for skill, and (5) locking a final test set that we look at only once.
@@ -17,6 +17,8 @@ Most trading indicators look great on a chart and fail with real money. This pro
 | `DECISIONS.md` | Every material decision and why |
 | `research/` | Data sources, Pine capabilities, literature, tournament spec, validation method, infrastructure plan, red-team review |
 | `docs/GLOSSARY.md` | Plain-language trading/stat terms |
+| `reports/phase2_report.md` | Phase 2 results, bugs found, weaknesses, Phase 3 plan |
+| `research/13_prop_challenge.md` | Prop-firm challenge model and its limits |
 | `tools/mt5_export/` | **Start here to supply data:** read-only MT5 export tool + step-by-step Windows guide |
 
 ## Layout
@@ -24,7 +26,7 @@ Most trading indicators look great on a chart and fail with real money. This pro
 
 ## Setup (Phase 2 will formalize; current environment)
 Python 3.12/3.13, numpy, pandas, PyYAML, pytest. Additional pinned dependencies (pyarrow, scipy, statsmodels, matplotlib) will be pinned in `requirements.txt` in Phase 2.
-Run tests: `python -m pytest` (40 tests: MT5-export tool against a synthetic fake, and position sizing).
+Run tests: `python -m pytest` (208 tests). Full Phase 2 acceptance (tests + mutation + null calibration + determinism): `python tools/run_phase2_acceptance.py`. Install: `pip install -r requirements.txt` (pinned).
 
 ## Data
 Raw price data is **never committed and never uploaded**. Primary source = the owner's own broker data exported locally with `tools/mt5_export` (beginner guide: `tools/mt5_export/README.md`). HistData/Dukascopy are not used. Broker specs: `research/08_broker_specs.md`.

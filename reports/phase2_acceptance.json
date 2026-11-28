@@ -1,0 +1,162 @@
+{
+  "pytest_totals": {
+    "passed": 208,
+    "failed": 0,
+    "skipped": 0
+  },
+  "pytest_per_file": {
+    "test_challenge": {
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_exec_known_answer": {
+      "passed": 34,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_feed_classify": {
+      "passed": 24,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_ingest": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_leakage": {
+      "passed": 40,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_mt5_export_tool": {
+      "passed": 32,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_portfolio_stress": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_report_sessions": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_sizing": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_stats": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_strategy_registry": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_validation_framework": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "null_calibration": {
+    "n_null_series": 60,
+    "n_positive_control_series": 30,
+    "days_per_series": 40,
+    "bootstrap_B": 400,
+    "null_series_used": 60,
+    "family_size": 6,
+    "mean_gross_R_per_trade": -0.009792822841983177,
+    "mean_net_R_per_trade": -0.07447364930386052,
+    "n_trades_total": 25716,
+    "FPR_selected_best_of_6_GROSS_lower95_gt0": 0.3333333333333333,
+    "FPR_selected_best_of_6_NET_lower95_gt0": 0.2,
+    "FPR_after_DSR_gate_GROSS": 0.016666666666666666,
+    "FPR_after_DSR_gate_NET": 0.0,
+    "positive_control_detection_rate_GROSS": 0.8,
+    "positive_control_series_used": 30
+  },
+  "criteria": {
+    "A1": {
+      "pass": true,
+      "evidence": "208 passed, 0 failed, 0 skipped"
+    },
+    "A2": {
+      "pass": true,
+      "evidence": "34 hand-calculated cases passed"
+    },
+    "A3": {
+      "pass": true,
+      "evidence": "leakage {'passed': 40, 'failed': 0, 'skipped': 0}, registry gate {'passed': 2, 'failed': 0, 'skipped': 0}"
+    },
+    "A4": {
+      "pass": true,
+      "evidence": "HTF property + independent pandas re-implementation tests (in test_leakage/test_ingest)"
+    },
+    "A6": {
+      "pass": true,
+      "evidence": "registry/tamper/looks tests in test_stats + test_validation_framework"
+    },
+    "A7": {
+      "pass": true,
+      "evidence": "{'passed': 10, 'failed': 0, 'skipped': 0}"
+    },
+    "A8": {
+      "pass": true,
+      "evidence": "{'passed': 16, 'failed': 0, 'skipped': 0} (skips = arch not installed)"
+    },
+    "A11": {
+      "pass": true,
+      "evidence": "{'passed': 10, 'failed': 0, 'skipped': 0}"
+    },
+    "A12": {
+      "pass": true,
+      "evidence": "{'passed': 3, 'failed': 0, 'skipped': 0}"
+    },
+    "A13": {
+      "pass": true,
+      "evidence": "{'passed': 6, 'failed': 0, 'skipped': 0}"
+    },
+    "A14": {
+      "pass": true,
+      "evidence": "{'passed': 32, 'failed': 0, 'skipped': 0}"
+    },
+    "A18": {
+      "pass": true,
+      "evidence": "23 challenge-engine tests passed; challenge mutants killed: 9/9"
+    },
+    "A5": {
+      "pass": true,
+      "evidence": "28/28 mutants killed"
+    },
+    "A9": {
+      "pass": true,
+      "evidence": "mean gross -0.0098 R (3SE=0.0224); FPR after DSR gross/net 0.017/0.000; positive control 0.80; (without DSR the best-of-6 FPR is 0.33 gross / 0.20 net)"
+    },
+    "A10": {
+      "pass": true,
+      "evidence": "hashes 71c6a938823c / 71c6a938823c"
+    },
+    "A15": {
+      "pass": true,
+      "evidence": "artifact present; performance-like keys: none; manifest files re-hashed: 22/22 match"
+    },
+    "A16": {
+      "pass": null,
+      "evidence": "EXTERNAL - GitHub Actions matrix (Windows+Linux, py3.12/3.13): check after push"
+    },
+    "A17": {
+      "pass": null,
+      "evidence": "NOT AVAILABLE - needs the owner's broker export (Phase 3 entry condition)"
+    }
+  },
+  "phase2_internal_pass": true,
+  "elapsed_s": 159.0
+}

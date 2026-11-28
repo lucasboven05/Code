@@ -1,1 +1,1 @@
-id,date_utc,git_commit,candidate,asset,config_hash,segment,data_manifest_hash,seed,n_configs,purpose,outcome_logged
+seq,row_type,run_id,date_utc,git_commit,candidate,family,asset,config_hash,exec_hash,segment,look_id,data_hash,data_provenance,seed,purpose,status,result_summary,prev_hash,row_hash

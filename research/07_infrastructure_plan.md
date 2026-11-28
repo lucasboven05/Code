@@ -81,3 +81,7 @@ numpy, pandas, pyarrow, scipy, statsmodels (Politis–White helpers/OLS), matplo
 | Bid/ask reconstruction | Broker bars are bid-based (screenshots); ask = bid + per-bar spread × point; tested with hand-computed trades |
 | Pine parity later | Keep ATR/EMA definitions identical to Pine built-ins (`ta.atr` = RMA of TR); document warm-up differences; golden CSVs for Phase 6 |
 | Free-data licence | Raw data not committed; manifests only; owner reads provider terms (flagged in 01) |
+
+
+## Progress note 2026-11-28 (Phase 2 build)
+Implemented and tested (see `reports/phase2_acceptance.md`): `src/core` (BarSet, provenance, trades), `src/data` (time conversion, HTF aggregation with completed-bar semantics, MT5-export ingestion + QC + manifest, Binance-klines loader (third-party, plumbing only), sessions, synthetic generator), `src/features` (Pine-style ATR/RMA, EMA/SMA, ER, Donchian, trailing percentile, confirmed pivots with `known_at`, regime tags), `src/execution` (bid/ask engine, orders, costs/stress, trade audit), `src/strategies` (interface, registry gate, G benchmark, P0 placebo), `src/risk` (exact-decimal sizing, portfolio simulator with caps), `src/validation` (registry, partition/WF/purge, holdout guard, freeze gate, leakage harness, statistics, metrics, classifier, feed comparison, report, runner). Not built yet: candidates H, D, E2, C, B, A; matched placebo; spread model from broker data; Pine.

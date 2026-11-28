@@ -1,0 +1,146 @@
+{
+  "mutants": 28,
+  "killed": 28,
+  "details": [
+    {
+      "mutant": "long market entry pays BID instead of ASK",
+      "killed": true,
+      "killed_by": "FAILED tests/test_exec_known_answer.py::test_long_market_target_hit_with_spread_cost"
+    },
+    {
+      "mutant": "short stop ignores the spread (bid high instead of ask high)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_exec_known_answer.py::test_short_stop_uses_ask_high - Asser..."
+    },
+    {
+      "mutant": "long limit entry ignores the spread",
+      "killed": true,
+      "killed_by": "FAILED tests/test_exec_known_answer.py::test_limit_buy_fills_at_limit_when_ask_low_touches"
+    },
+    {
+      "mutant": "gap-through-stop fills at the stop price (not the open)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_exec_known_answer.py::test_stop_inside_the_spread_is_instantly_stopped_at_the_bid_open"
+    },
+    {
+      "mutant": "same-bar ambiguity resolved in favour of the target (long)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_exec_known_answer.py::test_same_bar_ambiguity_defaults_to_stop_first"
+    },
+    {
+      "mutant": "commission silently ignored in R",
+      "killed": true,
+      "killed_by": "FAILED tests/test_exec_known_answer.py::test_commission_5_vs_10_round_trip_per_lot_gold"
+    },
+    {
+      "mutant": "slippage becomes favourable",
+      "killed": true,
+      "killed_by": "FAILED tests/test_exec_known_answer.py::test_slippage_is_adverse_on_entry_and_stop"
+    },
+    {
+      "mutant": "short exit priced at bid instead of ask (stop)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_exec_known_answer.py::test_short_stop_slippage_is_adverse_and_gap_stop_for_shorts"
+    },
+    {
+      "mutant": "HTF exposes the unfinished candle (decision time + 1h)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_leakage.py::test_honest_strategies_are_prefix_invariant_and_canary_clean[G-<lambda>]"
+    },
+    {
+      "mutant": "ATR seeded wrongly (not SMA)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_leakage.py::test_pine_style_atr_hand_calculation - assert (..."
+    },
+    {
+      "mutant": "pivot confirmed at the pivot bar (no confirmation lag)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_leakage.py::test_library_features_are_causal[pivot_high_series-<lambda>]"
+    },
+    {
+      "mutant": "Donchian channel includes the current bar",
+      "killed": true,
+      "killed_by": "FAILED tests/test_leakage.py::test_donchian_channel_excludes_the_current_bar_hand_calculated"
+    },
+    {
+      "mutant": "portfolio ignores commission",
+      "killed": true,
+      "killed_by": "FAILED tests/test_portfolio_stress.py::test_single_gold_trade_hand_calculated_commission_5_vs_10"
+    },
+    {
+      "mutant": "sizing rounds UP instead of down",
+      "killed": true,
+      "killed_by": "FAILED tests/test_portfolio_stress.py::test_single_gold_trade_hand_calculated_commission_5_vs_10"
+    },
+    {
+      "mutant": "registry chain verification disabled",
+      "killed": true,
+      "killed_by": "FAILED tests/test_stats.py::test_registry_detects_tampering_edit_delete_reorder"
+    },
+    {
+      "mutant": "holdout guard ignores the ledger (second look allowed)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_validation_framework.py::test_holdout_unlock_requires_matching_frozen_config_and_is_one_shot"
+    },
+    {
+      "mutant": "stop widening accepted",
+      "killed": true,
+      "killed_by": "FAILED tests/test_exec_known_answer.py::test_trailing_stop_only_moves_in_protective_direction"
+    },
+    {
+      "mutant": "target on the wrong side of price accepted",
+      "killed": true,
+      "killed_by": "FAILED tests/test_exec_known_answer.py::test_target_on_the_wrong_side_of_price_is_rejected_instead_of_creating"
+    },
+    {
+      "mutant": "CHALLENGE: daily loss ignores floating equity",
+      "killed": true,
+      "killed_by": "FAILED tests/test_challenge.py::test_daily_loss_limit_uses_floating_equity_and_resets_each_day"
+    },
+    {
+      "mutant": "CHALLENGE: floor breach only on closed balance",
+      "killed": true,
+      "killed_by": "FAILED tests/test_challenge.py::test_intraday_floating_loss_breaches_overall_floor_even_if_trade_later_wins"
+    },
+    {
+      "mutant": "CHALLENGE: target beats breach when both occur",
+      "killed": true,
+      "killed_by": "FAILED tests/test_challenge.py::test_intraday_floating_loss_breaches_overall_floor_even_if_trade_later_wins"
+    },
+    {
+      "mutant": "CHALLENGE: stop trading at target ignores minimum trading days",
+      "killed": true,
+      "killed_by": "FAILED tests/test_challenge.py::test_min_trading_days_delays_the_pass - Asser..."
+    },
+    {
+      "mutant": "CHALLENGE: own distance-to-floor safeguard disabled",
+      "killed": true,
+      "killed_by": "FAILED tests/test_challenge.py::test_safeguard_shrinks_size_near_the_floor - ..."
+    },
+    {
+      "mutant": "CHALLENGE: trailing floor treated as static",
+      "killed": true,
+      "killed_by": "FAILED tests/test_challenge.py::test_trailing_floor_vs_static_floor - Asserti..."
+    },
+    {
+      "mutant": "CHALLENGE: commission not charged on floating equity",
+      "killed": true,
+      "killed_by": "FAILED tests/test_challenge.py::test_commission_counts_against_intraday_equity_from_the_fill"
+    },
+    {
+      "mutant": "CHALLENGE: internal daily stop disabled",
+      "killed": true,
+      "killed_by": "FAILED tests/test_challenge.py::test_internal_daily_stop_blocks_a_second_trade_after_a_big_losing_trade"
+    },
+    {
+      "mutant": "CHALLENGE: short trades marked at bid high (no spread) on floating",
+      "killed": true,
+      "killed_by": "FAILED tests/test_challenge.py::test_build_challenge_trades_marks_longs_at_bar_low_and_shorts_at_ask_high"
+    },
+    {
+      "mutant": "daily loss cap ignored",
+      "killed": true,
+      "killed_by": "FAILED tests/test_exec_known_answer.py::test_daily_trade_cap_and_daily_loss_cap"
+    }
+  ]
+}

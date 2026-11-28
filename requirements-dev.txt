@@ -1,0 +1,4 @@
+-r requirements.txt
+# optional cross-check only (Politis-White block length reference); tests skip when absent
+arch==9.0.0
+scipy==1.18.1

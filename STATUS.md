@@ -1,29 +1,26 @@
 # STATUS
 
-**As of:** 2026-11-27 (second session turn) · **Branch:** `claude/apex-quant-system-nhxjvs` · **Phase:** 0 ✅, 1 ✅, **Phase 2 started** (exporter + sizing done; rest waiting on data)
+**As of:** 2026-11-28 · **Branch:** `claude/apex-quant-system-nhxjvs` · **Phase 2: internally complete** (A1–A15 and A18 pass; A16 Windows CI and A17 broker data are external) → Phase 3 is **blocked on the owner's broker export**.
 
 ## One-paragraph truth
-No backtest exists and **no edge has been found or claimed**. This turn: (1) the owner's decisions were recorded (HistData/Dukascopy dropped, broker MT5 data is primary and stays local, free TradingView plan first, $0 data budget); (2) the owner's broker specs were transcribed from screenshots (`research/08`, `configs/instruments.yaml`); (3) a read-only **MT5 export tool** was built and tested **against a synthetic fake only** — it has **never run on a real MT5 terminal**; (4) a position-sizing module with tests was added.
+No strategy has been evaluated on market data, **no edge has been found or claimed, and there is no pass probability for the owner's challenge** — nothing can produce one until broker data, a validated strategy and the frozen validation lock exist. What exists is a tested research lab: bid/ask execution simulator, look-ahead detection, experiment registry, validation gates, statistics, portfolio and **prop-challenge engine**, plus the MT5 exporter. Every claim about the lab is backed by tests that were themselves attacked (28 deliberate code mutants, all killed). Details: `reports/phase2_report.md`, `reports/phase2_acceptance.md`.
 
-## What exists (new this turn)
-`tools/mt5_export/` (script, README, 4 `.bat` launchers, requirements) · `dist/apex_mt5_export_v0.1.0.zip` (git-ignored, for sending) · `src/risk/sizing.py` · `tests/` (40 tests passing: 32 exporter + 8 sizing; synthetic fake in `tests/mt5_fake.py`) · `research/08_broker_specs.md` · `configs/account.example.yaml` · `configs/local/account.yaml` (**git-ignored**, holds the balance) · amendments in research 00/01/02/04/05/06/07 · decisions D-014…D-021.
+## Newest (this turn): prop-challenge constraints
+Engine in `src/risk/challenge.py` (methodology: `research/13_prop_challenge.md`): intraday worst-case floating equity, overall floor + daily-loss limit (all unconfirmed details are switches), own safeguards, risk ladder **0.15/0.25/0.5/0.75/1.0%** × commission **$5/$10**, double block-bootstrap of out-of-sample trading days → P(pass), P(fail), time-to-pass, drawdown distribution, funded-phase survival; ranking by the **lower bound** of P(pass). Guarded: OOS trades only, registered before running, never tunes entries.
 
-## Immediate next step (owner)
-Follow `tools/mt5_export/README.md`: install Python → `check` → `test` → send me the **`share_safe`** folder (never `raw`). Then run `full` and send its `share_safe`. Nothing else is needed from you to continue.
+## Blockers / needed from the owner (in priority order)
+1. **Run the MT5 exporter on a Windows PC** (`docs/BEGINNER_MT5_EXPORT_GUIDE.md`; zip sent in chat) → `check`, `test`, then `full`; send the two `share_safe` folders. *Everything in Phase 3 starts here.*
+2. **The prop firm's exact rules** (see `research/13` §1): how the 5% daily loss is calculated (amount base, reference, floating?, reset time), static vs trailing 10% floor, target on balance or equity, minimum trading days, time limit, funded-account rules, any lot/news/consistency restrictions. Until confirmed I report default **and** strict variants.
+3. Commission: charged once or on entry and exit? (NDX100 amount too). Until then $5 **and** $10 are modelled; acceptance uses $10.
+4. The exact TradingView symbol(s) you chart (feed-parity design; Phase 6).
+5. Optional: confirm your broker allows the analysis to run on its price data in this cloud session; otherwise analysis runs on your PC (D-016).
 
-## Blockers / open questions
-1. **Real-terminal verification of the exporter** (owner runs `check`/`test`). Until then the tool is unproven on real MT5 (history depth, timestamp convention, tick availability).
-2. **Commission basis:** is 5 USD/lot charged once or on entry *and* exit? (read one closed deal in History → Deals). **NDX100 commission amount** was not visible in the screenshots.
-3. **Broker name / account type:** optional, not needed by the code; keep private.
-4. ~~TradingView plan~~ **Resolved: Essential** (D-022). **New question:** which exact TradingView symbol/feed do you chart (e.g. `OANDA:XAUUSD`, or your broker's own feed)? It decides whether Pine↔Python parity can be exact (needed in Phase 6, not now).
-5. **Where analysis runs:** default = on your PC (D-016). If you later want me to analyse raw broker data in this cloud session you must first confirm your broker's terms allow it.
-6. Broker history depth decides the validation scheme (research/05 amendment); if M1 history is short (< ~6 years) the walk-forward constants will be re-fixed **before** any strategy run and conclusions will be limited.
+## Pending external checks
+* **A16:** GitHub Actions (Windows + Linux × Python 3.12/3.13) — verified only after the push; the lab has never been run on Windows by me.
+* **A17:** broker data, partition dates, freeze lock.
 
-## Known limitations right now
-- Exporter: untested on a real terminal; commission cannot be read via the API; spread-by-session depends on the server-clock assumption (tested empirically by the tool; disabled automatically if it fails).
-- Screenshot specs are hand-transcribed (gold tick value 0.01 and NDX100 tick size 0.00 look odd; sizing avoids them).
-- Literature review is abstract-level; spread assumptions in research/04 remain placeholders until `spread_summary.csv` exists.
-- Pine cannot be compiled here. Red-team review is sequential-role (same model).
+## Known limitations (full list in `reports/phase2_report.md` §6)
+Exporter untested on a real terminal; M1 `spread` field semantics unknown; slippage/latency models are simple; out-of-band look-ahead cannot be detected by data mutation; challenge engine's simultaneous-worst-price assumption is conservative and firm rules are unconfirmed; candidates H, D, E2, C, B, A, matched placebo and all Pine code do not exist yet.
 
-## Next actions (me, unblocked now)
-Phase 2 tasks that need no real data: pinned `requirements.txt` + CI, ingestion code for the exporter's output format (tested on the synthetic fake), causality/feature tests (pivots, HTF alignment, prefix-invariance), execution simulator, strategy base + G benchmark + placebo, stationary bootstrap / DSR / PBO with known-answer tests, holdout guard. All Windows-compatible. Waiting for the owner's `share_safe` output to calibrate costs and fix partition dates.
+## Next actions (when data arrive)
+`research/12_phase3_plan.md`: ingest + QC → spread model → freeze validation lock → X0/X1 diagnostics → implement and evaluate candidates under the registry/gates → challenge layer for survivors. Meanwhile (no data needed) I can implement candidates H, D, E2, C, B, A with known-answer tests and the leakage gate, and the matched placebo.

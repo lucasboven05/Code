@@ -49,3 +49,21 @@ Updated: 2026-11-27 (end of Phase 1). **Nothing has been implemented or tested.*
 
 ## Broker facts (from owner screenshots, research/08) — all UNVERIFIED until the tool's `check` confirms
 Chart mode = bid for XAUUSD/EURUSD/NDX100 · contract sizes 100 / 100,000 / 20 · lot min 0.01, step 0.01 · commission 5 USD/lot shown for XAUUSD & EURUSD (basis unclear), NDX100 amount not visible · intraday-flat rule adopted.
+
+
+## Phase 2 additions (2026-11-28) — maturity is about INFRASTRUCTURE, not trading edge
+| Component | Maturity | Evidence |
+|---|---|---|
+| Bid/ask execution engine (long/short, floating spread, commission 5/10, slippage, gaps, limits, delays, missed fills, intrabar resolution) | IMPLEMENTED, TESTED | 34 hand-calculated cases; 19 mutants killed; audit |
+| Look-ahead protection (completed-bar HTF, prefix invariance, future canary, causal features) | IMPLEMENTED, TESTED | 5/5 cheaters detected; limitation: out-of-band data leaks are undetectable by data mutation (documented test) |
+| Experiment registry (hash-chained, failures logged, looks limited) | IMPLEMENTED, TESTED | tamper tests |
+| Holdout guard + freeze gate + depth rules | IMPLEMENTED, TESTED | no research run possible without lock |
+| Statistics (stationary bootstrap, Politis–White, DSR/PSR, PBO, MC drawdown) | IMPLEMENTED, TESTED | cross-checked by Monte Carlo and the `arch` package |
+| Portfolio simulator ($ balance, 0.25–1% risk, caps) | IMPLEMENTED, TESTED | hand-calculated |
+| Reporting + stress matrix + regime tags | IMPLEMENTED, TESTED | |
+| MT5 export ingestion/QC | IMPLEMENTED, TESTED on synthetic exporter output only | **not yet on real broker data** |
+| Feed comparison | IMPLEMENTED, TESTED (synthetic + one real third-party pair) | not yet TradingView vs MT5 |
+| Strategy G (Donchian trend), P0 placebo | IMPLEMENTED (mechanics tested on synthetic) | **no performance evaluated; class: none** |
+| Candidates H, D, E2, C, B, A, matched placebo | HYPOTHESIS / THEORETICAL (spec only) | Phase 3 |
+| Pine scripts | HYPOTHESIS | nothing written or compiled |
+| Prop-challenge engine (intraday floating equity, configurable rules, safeguards, risk ladder, funded survival) | IMPLEMENTED, TESTED (synthetic/hand-built) | 23 tests incl. gambler's-ruin cross-check; 9 challenge mutants killed; **no real challenge odds exist — needs validated strategy + broker data** |

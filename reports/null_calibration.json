@@ -1,0 +1,17 @@
+{
+  "n_null_series": 60,
+  "n_positive_control_series": 30,
+  "days_per_series": 40,
+  "bootstrap_B": 400,
+  "null_series_used": 60,
+  "family_size": 6,
+  "mean_gross_R_per_trade": -0.009792822841983177,
+  "mean_net_R_per_trade": -0.07447364930386052,
+  "n_trades_total": 25716,
+  "FPR_selected_best_of_6_GROSS_lower95_gt0": 0.3333333333333333,
+  "FPR_selected_best_of_6_NET_lower95_gt0": 0.2,
+  "FPR_after_DSR_gate_GROSS": 0.016666666666666666,
+  "FPR_after_DSR_gate_NET": 0.0,
+  "positive_control_detection_rate_GROSS": 0.8,
+  "positive_control_series_used": 30
+}

@@ -1,0 +1,9 @@
+# APEX QUANT research lab - pinned (versions exercised in the cloud sandbox, Linux, Python 3.13).
+# CI (.github/workflows/tests.yml) additionally runs Windows + Linux on Python 3.12 and 3.13.
+numpy==2.5.3
+pandas==3.0.5
+PyYAML==6.0.3
+pyarrow==26.0.1
+matplotlib==3.11.2
+pytest==9.1.1
+python-dateutil==2.9.0.post0
