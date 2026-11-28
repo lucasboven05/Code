@@ -403,10 +403,24 @@ def test_private_local_config_overrides_balance_and_version_but_is_optional(tmp_
 
 
 def test_public_rule_files_contain_no_private_account_values():
+    """The public files must never carry the owner's balance. The value is read from the git-ignored local config when it exists
+    (so this test itself never contains it); structurally, the public config has no balance/phase keys at all."""
+    import yaml
     from pathlib import Path
-    for f in ("configs/fundingpips_rules.yaml", "research/14_fundingpips_rules.md"):
-        txt = Path(f).read_text(encoding="utf-8")
-        assert "9708" not in txt and "current_balance" not in txt.replace("current_balance (private)", "")
+    public = [Path(f) for f in ("configs/fundingpips_rules.yaml", "research/14_fundingpips_rules.md", "DECISIONS.md", "STATUS.md",
+                                "research/15_conduct_and_candidates.md", "reports/phase3_engineering_report.md")]
+    loc = Path("configs/local/fundingpips_account.yaml")
+    private = []
+    if loc.exists():
+        d = yaml.safe_load(loc.read_text(encoding="utf-8")) or {}
+        bal = d.get("current_balance")
+        if bal:
+            private += [str(int(bal)), f"{int(bal):,}"]
+    for f in public:
+        txt = f.read_text(encoding="utf-8")
+        assert not any(v in txt for v in private), f
+    cfg = yaml.safe_load(Path("configs/fundingpips_rules.yaml").read_text(encoding="utf-8"))
+    assert "current_balance" not in str(cfg) and "purchase_date" not in str(cfg)
 
 
 def test_config_hash_changes_with_any_rule():

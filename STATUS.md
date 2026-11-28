@@ -1,26 +1,27 @@
 # STATUS
 
-**As of:** 2026-11-28 · **Branch:** `claude/apex-quant-system-nhxjvs` · **Phase 2: internally complete** (A1–A15 and A18 pass; A16 Windows CI and A17 broker data are external) → Phase 3 is **blocked on the owner's broker export**.
+**As of:** 2026-11-28 · **Branch:** `claude/apex-quant-system-nhxjvs` · **Phase 2: complete** (internal acceptance + Windows CI green on the earlier push) · **Phase 3 engineering: done without market data** (FundingPips evaluation engine, conduct audit, candidates H/D/E2/C/B/A, matched placebo, direction flip) · **Phase 3 research: blocked on the owner's broker export.**
 
 ## One-paragraph truth
-No strategy has been evaluated on market data, **no edge has been found or claimed, and there is no pass probability for the owner's challenge** — nothing can produce one until broker data, a validated strategy and the frozen validation lock exist. What exists is a tested research lab: bid/ask execution simulator, look-ahead detection, experiment registry, validation gates, statistics, portfolio and **prop-challenge engine**, plus the MT5 exporter. Every claim about the lab is backed by tests that were themselves attacked (28 deliberate code mutants, all killed). Details: `reports/phase2_report.md`, `reports/phase2_acceptance.md`.
+No strategy has been evaluated on market data, **no edge has been found or claimed, and there is no pass probability for the owner's FundingPips evaluation** — nothing can produce one until broker data, a validated strategy and the frozen validation lock exist. What exists is a tested research lab and a FundingPips-accurate evaluation simulator, with every claim attacked by deliberate code mutants (all killed). Details: `reports/phase2_report.md`, `reports/phase2_acceptance.md`, `research/14`, `research/15`.
 
-## Newest (this turn): prop-challenge constraints
-Engine in `src/risk/challenge.py` (methodology: `research/13_prop_challenge.md`): intraday worst-case floating equity, overall floor + daily-loss limit (all unconfirmed details are switches), own safeguards, risk ladder **0.15/0.25/0.5/0.75/1.0%** × commission **$5/$10**, double block-bootstrap of out-of-sample trading days → P(pass), P(fail), time-to-pass, drawdown distribution, funded-phase survival; ranking by the **lower bound** of P(pass). Guarded: OOS trades only, registered before running, never tunes entries.
+## Newest (this turn)
+* **FundingPips 2-Step Standard** (`research/14`): the official PDF was read in full; rules are split into PDF-verified / owner-stated / UNVERIFIED. Versioned config `configs/fundingpips_rules.yaml` (`current_2step_standard`, `legacy_pre_2026_09_28`); private facts (phase, balance, purchase date, add-ons) only in git-ignored `configs/local/fundingpips_account.yaml`.
+* **Evaluation engine** (`src/risk/challenge.py`, `src/risk/evaluation.py`): daily limit = 5% of the higher of balance/equity at platform-day start, floating included, touching = breach, static overall floor, target on closed balance with no open position, 3 trading days, 30-day inactivity, Master single-loss ≤3%, overnight/weekend floating carried, platform clocks with real seasonal schedules; **Phase 1 → Phase 2 → Master on one continuing chronological path**; four probabilities reported separately (no number exists yet).
+* **Internal daily stop review** (`research/15` §3): 3% judged too loose → default 1.0%; comparison ladder (none/3/1/0.75/0.5% × risk 0.15–1.0% × two commission sets) implemented, not run.
+* **Conduct audit** (`src/risk/conduct.py`) with our own conservative thresholds; APEX remains a private manual indicator (D-038).
+* **Candidates H, D, E2, C, B, A + matched placebo + direction flip + placebo test + pre-registered grids** (147/147/135 trials per asset), all registered in the leakage gate. **Implemented, not tested on market data.**
 
-## Blockers / needed from the owner (in priority order)
-1. **Run the MT5 exporter on a Windows PC** (`docs/BEGINNER_MT5_EXPORT_GUIDE.md`; zip sent in chat) → `check`, `test`, then `full`; send the two `share_safe` folders. *Everything in Phase 3 starts here.*
-2. **The prop firm's exact rules** (see `research/13` §1): how the 5% daily loss is calculated (amount base, reference, floating?, reset time), static vs trailing 10% floor, target on balance or equity, minimum trading days, time limit, funded-account rules, any lot/news/consistency restrictions. Until confirmed I report default **and** strict variants.
-3. Commission: charged once or on entry and exit? (NDX100 amount too). Until then $5 **and** $10 are modelled; acceptance uses $10.
-4. The exact TradingView symbol(s) you chart (feed-parity design; Phase 6).
-5. Optional: confirm your broker allows the analysis to run on its price data in this cloud session; otherwise analysis runs on your PC (D-016).
+## Blockers / needed from the owner (priority order)
+1. **Windows PC** to run the MT5 exporter (`docs/BEGINNER_MT5_EXPORT_GUIDE.md`): `check`, `test`, `full`; send the two `share_safe` folders. *Phase 3 research starts here.* (Owner currently has no PC access.)
+2. **Paste the text of the three FundingPips help articles** (2-Step Standard, Legacy Rules, Trading Conduct & Security) — the site blocks automated reads (HTTP 403, not circumvented).
+3. **Purchase date and add-ons** (legacy vs current rules); **what counts as a trading day**; **platform time zone** shown in MT5 (the exporter also measures it); whether **Phase 2 restarts at a fresh $10,000**.
+4. **Ask FundingPips in writing** whether a private analytical indicator is permitted (questions drafted in `research/15` §1) — required before any live use.
+5. Confirm the exact TradingView symbol names (recorded as `FX:XAUUSD`, `IG:NASDAQ`, `FX:EURUSD`; prefix meaning unverified).
+6. Commission: PDF says $5/lot round turn (FX, metals), $0 indices — verify against MT5 trade history later.
 
-## Pending external checks
-* **A16:** GitHub Actions (Windows + Linux × Python 3.12/3.13) — verified only after the push; the lab has never been run on Windows by me.
-* **A17:** broker data, partition dates, freeze lock.
-
-## Known limitations (full list in `reports/phase2_report.md` §6)
-Exporter untested on a real terminal; M1 `spread` field semantics unknown; slippage/latency models are simple; out-of-band look-ahead cannot be detected by data mutation; challenge engine's simultaneous-worst-price assumption is conservative and firm rules are unconfirmed; candidates H, D, E2, C, B, A, matched placebo and all Pine code do not exist yet.
+## Known limitations
+Exporter untested on a real terminal; M1 `spread` semantics unknown; simplified microstructure; out-of-band look-ahead undetectable by data mutation; simultaneous-worst-price assumption across assets is conservative; Master/funded rules beyond the 3% single-loss rule are assumed equal to the evaluation limits (UNVERIFIED); news-profit deduction cannot be modelled (no calendar); the matched placebo matches timing/geometry, not market-state selection; ≈1,000 backtests per placebo test have not been timed on real-size data; the lab has never been run on Windows by me except through CI.
 
 ## Next actions (when data arrive)
-`research/12_phase3_plan.md`: ingest + QC → spread model → freeze validation lock → X0/X1 diagnostics → implement and evaluate candidates under the registry/gates → challenge layer for survivors. Meanwhile (no data needed) I can implement candidates H, D, E2, C, B, A with known-answer tests and the leakage gate, and the matched placebo.
+`research/12_phase3_plan.md`: ingest + QC → spread model → freeze validation lock → X0/X1 → evaluate the registered candidates under the registry/gates → matched placebo + flip → evaluation layer (P1/P2|P1/both/Master survival, internal-stop ladder) for survivors only.

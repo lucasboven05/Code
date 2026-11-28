@@ -116,6 +116,12 @@ class RunResult:
         return [t for t in self.trades if not t.flags.get("censored")]
 
 
+def _ref(a, c):
+    """Price the target must lie beyond: the intended FILL price (limit/stop trigger) for pending-price entries, else the decision close.
+    (A buy-limit far below the market is valid with a target that is still below the current price - it is relative to the fill.)"""
+    return a.price if (a.kind in ("limit", "stop") and a.price is not None) else c
+
+
 # --------------------------------------------------------------------------- pure exit logic (unit-testable)
 def exit_check(side, S, T, o, h, l, spo, spe, slip, pen):
     """-> ('exit', price, reason) | ('none',) | ('amb',).  Long exits at BID, short exits at ASK."""
@@ -406,7 +412,7 @@ class Engine:
                     elif pending is not None and a.oca and pending.entry.oca == a.oca and pending.signal_idx == i and not pending.alts \
                             and a.side != pending.entry.side and a.key and a.key not in seen_keys \
                             and ((a.side > 0 and a.stop < c) or (a.side < 0 and a.stop > c)) \
-                            and (a.target is None or (a.side > 0 and a.target > c) or (a.side < 0 and a.target < c)):
+                            and (a.target is None or (a.side > 0 and a.target > _ref(a, c)) or (a.side < 0 and a.target < _ref(a, c))):
                         pending.alts.append(a)                      # second leg of an OCO pair created in this same decision
                         seen_keys.add(a.key)
                         counters["signals_accepted"] += 1
@@ -418,7 +424,7 @@ class Engine:
                         reason = "DUPLICATE_KEY"
                     elif (a.side > 0 and a.stop >= c) or (a.side < 0 and a.stop <= c):
                         reason = "STOP_ON_WRONG_SIDE_OF_PRICE"
-                    elif a.target is not None and ((a.side > 0 and a.target <= c) or (a.side < 0 and a.target >= c)):
+                    elif a.target is not None and ((a.side > 0 and a.target <= _ref(a, c)) or (a.side < 0 and a.target >= _ref(a, c))):
                         reason = "TARGET_ON_WRONG_SIDE_OF_PRICE"      # would manufacture an instant 'win'
                     elif cfg.max_trades_per_day is not None and day_trades[day] >= cfg.max_trades_per_day:
                         reason = "MAX_TRADES_PER_DAY"

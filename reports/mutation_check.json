@@ -1,6 +1,6 @@
 {
-  "mutants": 28,
-  "killed": 28,
+  "mutants": 70,
+  "killed": 70,
   "details": [
     {
       "mutant": "long market entry pays BID instead of ASK",
@@ -136,6 +136,216 @@
       "mutant": "CHALLENGE: short trades marked at bid high (no spread) on floating",
       "killed": true,
       "killed_by": "FAILED tests/test_challenge.py::test_build_challenge_trades_marks_longs_at_bar_low_and_shorts_at_ask_high"
+    },
+    {
+      "mutant": "CHALLENGE: touching the daily limit is not a breach",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_daily_limit_boundary_touching_is_breach[-500.0-True-FAIL_DAILY]"
+    },
+    {
+      "mutant": "CHALLENGE: touching the overall floor is not a breach",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_overall_floor_boundary_touching_is_breach[-1000.0-True-FAIL_OVERALL]"
+    },
+    {
+      "mutant": "CHALLENGE: daily reference ignores the higher-of rule (balance only)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_daily_reference_is_the_higher_of_balance_and_equity_at_day_start"
+    },
+    {
+      "mutant": "CHALLENGE: pass allowed with open positions (flat-pass off)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_profit_target_needs_closed_balance_and_no_open_positions_when_flat_pass_"
+    },
+    {
+      "mutant": "CHALLENGE: three-trading-day minimum not enforced at pass time",
+      "killed": true,
+      "killed_by": "FAILED tests/test_challenge.py::test_min_trading_days_delays_the_pass - Asser..."
+    },
+    {
+      "mutant": "CHALLENGE: 'closed' trading-day definition replaced by 'opened'",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_closed_and_opened_definitions_differ_when_positions_are_held_over_days"
+    },
+    {
+      "mutant": "CHALLENGE: inactivity rule disabled",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_inactivity_30_calendar_days_from_the_last_closed_trade"
+    },
+    {
+      "mutant": "CHALLENGE: Master 3% single-loss boundary off by one dollar",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_master_single_trade_loss_cap_of_3_percent[3.0-SURVIVED]"
+    },
+    {
+      "mutant": "CHALLENGE: overnight floating P&L vanishes on bars without data (no forward fill)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_built_paths_carry_the_last_floating_mark_across_a_weekend_gap"
+    },
+    {
+      "mutant": "CHALLENGE: platform clock ignored (always EET_USDST)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_daily_reset_follows_the_selected_platform_clock_in_built_trades"
+    },
+    {
+      "mutant": "EVALUATION: weekends not skipped between phases",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_weekend_between_phases_is_skipped_when_advancing"
+    },
+    {
+      "mutant": "EVALUATION: Phase 2 replays the days of Phase 1 (chronology broken)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_two_phases_and_master_run_in_sequence_on_the_same_path"
+    },
+    {
+      "mutant": "EVALUATION: Phase 2 starts from the Phase 1 balance instead of a fresh account",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_two_phases_and_master_run_in_sequence_on_the_same_path"
+    },
+    {
+      "mutant": "EVALUATION: Phase 2 target equals the Phase 1 target",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_two_phases_and_master_run_in_sequence_on_the_same_path"
+    },
+    {
+      "mutant": "EVALUATION: Master keeps running after a Phase 2 failure",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_mc_evaluation_reports_all_requested_probabilities_and_is_reproducible"
+    },
+    {
+      "mutant": "EVALUATION: continuing path replaced by independent paths in the main simulation",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_continuing_path_preserves_regime_dependence_between_phases"
+    },
+    {
+      "mutant": "EVALUATION: rules loaded without the higher-of daily reference",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_default_rules_from_the_public_config - ..."
+    },
+    {
+      "mutant": "CAND: H accepts non-inside bars (only the high is compared)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_h_inside_bar_oco_orders_exact_levels_and_fill"
+    },
+    {
+      "mutant": "CAND: H ignores the 1-tick offset of the buy/sell stops",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_h_inside_bar_oco_orders_exact_levels_and_fill"
+    },
+    {
+      "mutant": "CAND: E2 target is not the frozen SMA",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_e2_long_with_frozen_sma_target_and_cooldown_after_exit"
+    },
+    {
+      "mutant": "CAND: E2 buys strength instead of weakness",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_e2_long_with_frozen_sma_target_and_cooldown_after_exit"
+    },
+    {
+      "mutant": "CAND: E2 cooldown disabled",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_e2_long_with_frozen_sma_target_and_cooldown_after_exit"
+    },
+    {
+      "mutant": "CAND: E2 efficiency gate disabled",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_e2_efficiency_gate_blocks_the_signal_and_only_the_gate_does"
+    },
+    {
+      "mutant": "CAND: C box forms after 7 compressed bars instead of 8",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_c_box_expires_after_24_bars_and_break_is_consumed_once"
+    },
+    {
+      "mutant": "CAND: C box never expires",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_c_box_expires_after_24_bars_and_break_is_consumed_once"
+    },
+    {
+      "mutant": "CAND: C break without the 0.1 ATR buffer",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_c_break_needs_a_close_beyond_the_box_plus_0_1_atr"
+    },
+    {
+      "mutant": "CAND: levels - opening range keeps growing after completion",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_d1_first_close_outside_the_range_enters_once_per_day"
+    },
+    {
+      "mutant": "CAND: levels - previous-day high leaks the current day's high",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_b_duplicate_sweep_of_same_level_within_12_bars_is_ignored_and_matters"
+    },
+    {
+      "mutant": "CAND: levels - FVG gap-size threshold ignored",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates_levels.py::test_fvg_event_at_c3_with_gap_and_displacement_rules"
+    },
+    {
+      "mutant": "CAND: D trades outside the window",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_d1_no_trade_inside_the_range_or_outside_the_window"
+    },
+    {
+      "mutant": "CAND: D2 revives a fake-out after a close back inside",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_d2_requires_touch_then_reconfirmation_and_kills_fakeouts"
+    },
+    {
+      "mutant": "CAND: D width filter disabled",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_d_width_filter_uses_completed_daily_atr[0.5-False]"
+    },
+    {
+      "mutant": "CAND: B counts a close above the level as a sweep",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_b_close_above_the_level_is_a_breakout_not_a_sweep"
+    },
+    {
+      "mutant": "CAND: B duplicate-sweep prevention disabled",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_b_duplicate_sweep_of_same_level_within_12_bars_is_ignored_and_matters"
+    },
+    {
+      "mutant": "CAND: B setups never expire",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_b_setup_expires_after_n_bars[4-0] - Ass..."
+    },
+    {
+      "mutant": "CAND: B stop without the 0.25 ATR buffer",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_b_pd_sweep_then_mss_emits_short_with_sweep_extreme_stop"
+    },
+    {
+      "mutant": "CAND: A ignores the direction of the 4H bias",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_a_bias_gate_logic_with_stub_context - a..."
+    },
+    {
+      "mutant": "CAND: A never cancels beyond the far edge",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_a_cancels_order_when_a_bar_closes_beyond_the_far_edge"
+    },
+    {
+      "mutant": "CAND: A entry offset f ignored",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_a_midpoint_entry_variant_and_one_setup_per_zone"
+    },
+    {
+      "mutant": "CAND: matched placebo ignores the reference timing cells",
+      "killed": true,
+      "killed_by": "FAILED tests/test_placebo_flip.py::test_matched_placebo_reproduces_timing_cells_and_geometry_of_the_reference"
+    },
+    {
+      "mutant": "CAND: flip does not mirror the stop",
+      "killed": true,
+      "killed_by": "FAILED tests/test_placebo_flip.py::test_flip_mirrors_entry_orders_about_the_decision_close"
+    },
+    {
+      "mutant": "CAND: flip does not mirror trailing-stop updates",
+      "killed": true,
+      "killed_by": "FAILED tests/test_placebo_flip.py::test_flip_maps_actions_between_the_real_and_the_mirrored_world"
     },
     {
       "mutant": "daily loss cap ignored",

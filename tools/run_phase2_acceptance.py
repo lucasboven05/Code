@@ -54,7 +54,7 @@ def main():
     # ---- mutation
     m = sh(sys.executable, "tools/mutation_check.py")
     mj = json.loads((ROOT / "reports" / "mutation_check.json").read_text(encoding="utf-8"))
-    crit["A5"] = (mj["killed"] == mj["mutants"] and mj["mutants"] >= 28, f"{mj['killed']}/{mj['mutants']} mutants killed")
+    crit["A5"] = (mj["killed"] == mj["mutants"] and mj["mutants"] >= 70, f"{mj['killed']}/{mj['mutants']} mutants killed")
     # ---- null calibration
     from experiments.null_calibration import run as null_run
     nc = null_run()
@@ -86,11 +86,24 @@ def main():
     crit["A17"] = (None, "NOT AVAILABLE - needs the owner's broker export (Phase 3 entry condition)")
     crit["A18"] = (crit["A18"][0] and sum(1 for d in mj["details"] if d["mutant"].startswith("CHALLENGE") and d["killed"]) >= 9,
                    crit["A18"][1] + f"; challenge mutants killed: {sum(1 for d in mj['details'] if d['mutant'].startswith('CHALLENGE') and d['killed'])}/{sum(1 for d in mj['details'] if d['mutant'].startswith('CHALLENGE'))}")
+    # ---- FundingPips evaluation layer + conduct audit (research/14)
+    kill = lambda prefix: (sum(1 for d in mj["details"] if d["mutant"].startswith(prefix) and d["killed"]), sum(1 for d in mj["details"] if d["mutant"].startswith(prefix)))
+    ev_t, co_t = per_file.get("test_evaluation", {}), per_file.get("test_conduct", {})
+    kc, ke = kill("CHALLENGE"), kill("EVALUATION")
+    crit["A19"] = (ok("test_evaluation") and ok("test_conduct") and ev_t.get("passed", 0) >= 40 and co_t.get("passed", 0) >= 15
+                   and kc[0] == kc[1] >= 19 and ke[0] == ke[1] >= 7,
+                   f"{ev_t.get('passed', 0)} evaluation tests + {co_t.get('passed', 0)} conduct tests passed; challenge/evaluation mutants killed {kc[0]}/{kc[1]} and {ke[0]}/{ke[1]}")
+    # ---- candidate strategies H, D, E2, C, B, A + matched placebo + flip (implemented, NOT tested on market data)
+    kn = kill("CAND")
+    n_reg = per_file.get("test_strategy_registry", {}).get("passed", 0)
+    crit["A20"] = (ok("test_candidates") and ok("test_candidates_levels") and ok("test_placebo_flip") and n_reg >= 18 and kn[0] == kn[1] >= 25,
+                   f"candidate tests {per_file.get('test_candidates')}, level tests {per_file.get('test_candidates_levels')}, placebo/flip/grid tests {per_file.get('test_placebo_flip')}; "
+                   f"registry gate passed for {n_reg} strategies; candidate mutants killed {kn[0]}/{kn[1]}. No performance was computed.")
     res["criteria"] = {k: {"pass": v[0], "evidence": v[1]} for k, v in crit.items()}
     res["phase2_internal_pass"] = all(v[0] for k, v in crit.items() if v[0] is not None)
     res["elapsed_s"] = round(time.time() - t0, 1)
     (ROOT / "reports" / "phase2_acceptance.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
-    lines = ["# Phase 2 acceptance run", "", f"Result of A1-A15 (checkable here): **{'PASS' if res['phase2_internal_pass'] else 'FAIL'}**", "",
+    lines = ["# Phase 2 + Phase 3-engineering acceptance run", "", f"Result of the criteria checkable here (A1-A15, A18-A20): **{'PASS' if res['phase2_internal_pass'] else 'FAIL'}**", "",
              "| ID | status | evidence |", "|---|---|---|"]
     for k, v in crit.items():
         st = "EXTERNAL/PENDING" if v[0] is None else ("PASS" if v[0] else "**FAIL**")

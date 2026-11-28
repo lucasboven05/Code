@@ -7,14 +7,14 @@ Updated: 2026-11-27 (end of Phase 1). **Nothing has been implemented or tested.*
 ## Strategies (tournament, spec in 04)
 | ID | Candidate | Maturity | Class | Blocker / note |
 |---|---|---|---|---|
-| G | Donchian/ATR-trail trend benchmark | HYPOTHESIS (spec'd exactly) | — (not yet classified) | needs Phase 2 + data |
-| H | Inside-bar breakout benchmark | HYPOTHESIS | — | same |
-| D | ORB (D1 breakout, D2 retest) | HYPOTHESIS | — | needs time-of-day spread model |
-| C | Compression → expansion | HYPOTHESIS | — | |
-| E2 | Z-score mean reversion (volume-free) | HYPOTHESIS | — | |
+| G | Donchian/ATR-trail trend benchmark | **IMPLEMENTED** (mechanics tested on synthetic data) | — (not yet classified) | needs broker data |
+| H | Inside-bar breakout benchmark | **IMPLEMENTED** (2026-11-28; known-answer tests + leakage gate on synthetic data; NOT tested on market data) | — (not yet classified) | needs broker data; research/15 §4 |
+| D | ORB (D1 breakout, D2 retest) | **IMPLEMENTED** (2026-11-28; known-answer tests + leakage gate on synthetic data; NOT tested on market data) | — (not yet classified) | needs broker data; research/15 §4 |
+| C | Compression → expansion | **IMPLEMENTED** (2026-11-28; known-answer tests + leakage gate on synthetic data; NOT tested on market data) | — (not yet classified) | needs broker data; research/15 §4 |
+| E2 | Z-score mean reversion (volume-free) | **IMPLEMENTED** (2026-11-28; known-answer tests + leakage gate on synthetic data; NOT tested on market data) | — (not yet classified) | needs broker data; research/15 §4 |
 | E1 | Session-VWAP band reversion | HYPOTHESIS | RESEARCH ONLY | volume unavailable in free CFD data |
-| B | Sweep + MSS reversal | HYPOTHESIS | — | 32 trials/asset |
-| A | HTF trend + OB/FVG retracement | HYPOTHESIS | — | 64 trials/asset |
+| B | Sweep + MSS reversal | **IMPLEMENTED** (2026-11-28; known-answer tests + leakage gate on synthetic data; NOT tested on market data) | — (not yet classified) | needs broker data; research/15 §4 |
+| A | HTF trend + OB/FVG retracement | **IMPLEMENTED** (2026-11-28; known-answer tests + leakage gate on synthetic data; NOT tested on market data) | — (not yet classified) | needs broker data; research/15 §4 |
 | F | Order-flow confirmation | HYPOTHESIS | RESEARCH ONLY | needs real flow data (paid futures data or TV Premium footprint) |
 
 ## Features / components
@@ -67,3 +67,18 @@ Chart mode = bid for XAUUSD/EURUSD/NDX100 · contract sizes 100 / 100,000 / 20 �
 | Candidates H, D, E2, C, B, A, matched placebo | HYPOTHESIS / THEORETICAL (spec only) | Phase 3 |
 | Pine scripts | HYPOTHESIS | nothing written or compiled |
 | Prop-challenge engine (intraday floating equity, configurable rules, safeguards, risk ladder, funded survival) | IMPLEMENTED, TESTED (synthetic/hand-built) | 23 tests incl. gambler's-ruin cross-check; 9 challenge mutants killed; **no real challenge odds exist — needs validated strategy + broker data** |
+
+
+## Phase 3 engineering additions (2026-11-28) — still INFRASTRUCTURE only, no performance
+| Component | Maturity | Evidence |
+|---|---|---|
+| FundingPips rules ledger (`research/14`, `configs/fundingpips_rules.yaml`) | IMPLEMENTED (rules PDF-verified or flagged UNVERIFIED) | official PDF read in full; 3 help articles unreadable (HTTP 403) |
+| Platform clocks (EET_USDST / EET_EUDST / CET_EUDST) | IMPLEMENTED, TESTED | US/EU DST-divergence week tests; true server time UNVERIFIED until the real export |
+| One-phase engine rewrite (higher-of reference, touch=breach, overnight/weekend carry, flat-pass, trading days, inactivity, Master loss) | IMPLEMENTED, TESTED | 42 evaluation tests + 23 challenge tests; 19 challenge mutants killed |
+| Multi-phase evaluation (P1 → P2 → Master, continuing path) + policy ladder | IMPLEMENTED, TESTED | dependence test (continuing vs independent), chain-rule identity, guards; 7 mutants killed; **no probability computed** |
+| Conduct audit (own thresholds) | IMPLEMENTED, TESTED | 20 tests; thresholds are ours, not the firm's |
+| Stop-entry / OCO orders; target check vs fill price | IMPLEMENTED, TESTED | known-answer tests |
+| Candidates H, D, E2, C, B, A; levels/zones features | IMPLEMENTED, TESTED (mechanics) | ~75 known-answer tests; 25 mutants killed; registry gate for 18 registered strategies |
+| Matched placebo + direction flip + placebo test | IMPLEMENTED, TESTED | null-calibrated on synthetic noise (18 candidates, mean percentile 0.46, 1/18 ≥ 0.95) |
+| Pre-registered grids | IMPLEMENTED | 147/147/135 trials per asset (test) |
+| APEX as a private analytical indicator | policy (D-038) | written confirmation from FundingPips still required before live use |

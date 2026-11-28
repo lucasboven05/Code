@@ -1,17 +1,37 @@
 {
   "pytest_totals": {
-    "passed": 208,
+    "passed": 346,
     "failed": 0,
     "skipped": 0
   },
   "pytest_per_file": {
+    "test_candidates": {
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_candidates_levels": {
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    },
     "test_challenge": {
       "passed": 23,
       "failed": 0,
       "skipped": 0
     },
+    "test_conduct": {
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_evaluation": {
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0
+    },
     "test_exec_known_answer": {
-      "passed": 34,
+      "passed": 38,
       "failed": 0,
       "skipped": 0
     },
@@ -32,6 +52,11 @@
     },
     "test_mt5_export_tool": {
       "passed": 32,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_placebo_flip": {
+      "passed": 15,
       "failed": 0,
       "skipped": 0
     },
@@ -56,7 +81,7 @@
       "skipped": 0
     },
     "test_strategy_registry": {
-      "passed": 2,
+      "passed": 18,
       "failed": 0,
       "skipped": 0
     },
@@ -86,15 +111,15 @@
   "criteria": {
     "A1": {
       "pass": true,
-      "evidence": "208 passed, 0 failed, 0 skipped"
+      "evidence": "346 passed, 0 failed, 0 skipped"
     },
     "A2": {
       "pass": true,
-      "evidence": "34 hand-calculated cases passed"
+      "evidence": "38 hand-calculated cases passed"
     },
     "A3": {
       "pass": true,
-      "evidence": "leakage {'passed': 40, 'failed': 0, 'skipped': 0}, registry gate {'passed': 2, 'failed': 0, 'skipped': 0}"
+      "evidence": "leakage {'passed': 40, 'failed': 0, 'skipped': 0}, registry gate {'passed': 18, 'failed': 0, 'skipped': 0}"
     },
     "A4": {
       "pass": true,
@@ -130,11 +155,11 @@
     },
     "A18": {
       "pass": true,
-      "evidence": "23 challenge-engine tests passed; challenge mutants killed: 9/9"
+      "evidence": "23 challenge-engine tests passed; challenge mutants killed: 19/19"
     },
     "A5": {
       "pass": true,
-      "evidence": "28/28 mutants killed"
+      "evidence": "70/70 mutants killed"
     },
     "A9": {
       "pass": true,
@@ -155,8 +180,16 @@
     "A17": {
       "pass": null,
       "evidence": "NOT AVAILABLE - needs the owner's broker export (Phase 3 entry condition)"
+    },
+    "A19": {
+      "pass": true,
+      "evidence": "42 evaluation tests + 20 conduct tests passed; challenge/evaluation mutants killed 19/19 and 7/7"
+    },
+    "A20": {
+      "pass": true,
+      "evidence": "candidate tests {'passed': 28, 'failed': 0, 'skipped': 0}, level tests {'passed': 13, 'failed': 0, 'skipped': 0}, placebo/flip/grid tests {'passed': 15, 'failed': 0, 'skipped': 0}; registry gate passed for 18 strategies; candidate mutants killed 25/25. No performance was computed."
     }
   },
   "phase2_internal_pass": true,
-  "elapsed_s": 159.0
+  "elapsed_s": 630.1
 }

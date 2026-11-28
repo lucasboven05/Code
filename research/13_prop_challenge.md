@@ -64,3 +64,13 @@ Reading it: at 0.25% the target needs ~45 R of **net** profit after costs — hu
 * The bootstrap assumes the OOS period is representative; a regime change (the main real risk) is not in the probabilities. With few OOS trades the outer 5–95% band will be wide — treat a narrow point estimate as suspicious.
 * Time-to-pass is conditional on the strategy's stationary behaviour; trade frequency per day matters as much as expectancy.
 * No strategy has been evaluated yet, so **there is no pass probability for the owner's real challenge**; everything produced so far uses synthetic trades. That number cannot exist until broker data, a validated strategy and the frozen validation framework exist (Phase 3+).
+
+
+## 9. Update 2026-11-28 — superseded by the FundingPips-specific layer
+The firm is FundingPips (2-Step Standard, 5% daily). Verified rules, their provenance and the open items are in **`research/14`**; the multi-phase engine is `src/risk/evaluation.py` (`run_evaluation`, `mc_evaluation`, `policy_ladder`, `evaluate_evaluation_policy`) on top of the one-phase engine in `src/risk/challenge.py`. What changed relative to §1–§8:
+* Daily limit = 5% of the **higher of balance and equity at the start of the platform day** (not a fixed amount); touching a limit is a breach; the overall floor is static; target on closed balance with no open positions; 3 trading days (definition switchable); 30 calendar days of inactivity; Master single-trade loss ≤ 3%.
+* The daily reset follows the platform clock with real seasonal schedules (`EET_USDST` default, `EET_EUDST`, `CET_EUDST`); overnight and weekend positions are allowed and their floating P&L is carried over the (forward-filled) paths — `mc_*` still refuses overnight trades unless `allow_overnight=True`.
+* Phases are simulated on **one continuing chronological path**; four probabilities are reported separately.
+* The default internal daily stop is **1.0%** (was 3%): see `research/15` §3. The risk ladder is capped at 1.0%.
+* Commissions: published $5/$5/$0 primary, $10/$10/$5 stress. The earlier "unconfirmed" table rows for the firm's rules are replaced by the ledger in research/14.
+Everything in §6 (anti-overfitting) still applies unchanged, and there is still **no pass probability** because no validated strategy and no broker data exist.

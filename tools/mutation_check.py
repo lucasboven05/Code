@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MUTANTS = [
-    ("long market entry pays BID instead of ASK", "src/execution/engine.py", 'fill = o + spo + slip if side > 0 else o - slip', 'fill = o + slip if side > 0 else o - slip'),
+    ("long market entry pays BID instead of ASK", "src/execution/engine.py", 'return (o + spo + slip if side > 0 else o - slip), "open", slip', 'return (o + slip if side > 0 else o - slip), "open", slip'),
     ("short stop ignores the spread (bid high instead of ask high)", "src/execution/engine.py", 'sh, th = h + spe >= S, (T is not None and l + spe <= T - pen)', 'sh, th = h >= S, (T is not None and l + spe <= T - pen)'),
     ("long limit entry ignores the spread", "src/execution/engine.py", 'elif l + spe <= P - pen:', 'elif l <= P - pen:'),
     ("gap-through-stop fills at the stop price (not the open)", "src/execution/engine.py", 'return ("exit", o - slip, "stop_gap")', 'return ("exit", S - slip, "stop_gap")'),
@@ -26,7 +26,7 @@ MUTANTS = [
     ("registry chain verification disabled", "src/validation/registry.py", 'if r["prev_hash"] != prev or r["row_hash"] != _row_hash(prev, r) or int(r["seq"]) != k + 1:', 'if False:'),
     ("holdout guard ignores the ledger (second look allowed)", "src/validation/holdout.py", 'if any(e["candidate_id"] == candidate_id for e in led):', 'if False:'),
     ("stop widening accepted", "src/execution/engine.py", 'better = a.price > pos.stop if pos.side > 0 else a.price < pos.stop', 'better = True'),
-    ("target on the wrong side of price accepted", "src/execution/engine.py", 'elif a.target is not None and ((a.side > 0 and a.target <= c) or (a.side < 0 and a.target >= c)):', 'elif False:'),
+    ("target on the wrong side of price accepted", "src/execution/engine.py", 'elif a.target is not None and ((a.side > 0 and a.target <= _ref(a, c)) or (a.side < 0 and a.target >= _ref(a, c))):', 'elif False:'),
     ("CHALLENGE: daily loss ignores floating equity", "src/risk/challenge.py", "cur = eq_low if rules.daily_includes_floating else bal_curve", "cur = bal_curve"),
     ("CHALLENGE: floor breach only on closed balance", "src/risk/challenge.py", "eq_low = bal_curve + floatg[:M]", "eq_low = bal_curve + 0.0 * floatg[:M]"),
     ("CHALLENGE: target beats breach when both occur", "src/risk/challenge.py", "if b_idx is not None and (p_idx is None or b_idx <= p_idx):", "if b_idx is not None and p_idx is None:"),
@@ -54,6 +54,32 @@ MUTANTS = [
     ("EVALUATION: Master keeps running after a Phase 2 failure", "src/risk/evaluation.py", 'if r2["outcome"] != "PASS":\n            return _finish(out, "P2_" + r2["outcome"])', 'if False:\n            return _finish(out, "P2_" + r2["outcome"])'),
     ("EVALUATION: continuing path replaced by independent paths in the main simulation", "src/risk/evaluation.py", "src = replica[S.stationary_bootstrap_indices(D, blk, rng, H)]\n                r = run_evaluation(_place(groups, D, src), specs, ev, risk_pct, commission_rt, n_days, bpd, **kw)", "r = _run_independent(groups, D, replica, blk, rng, specs, ev, risk_pct, commission_rt, n_days, bpd, H, **kw)"),
     ("EVALUATION: rules loaded without the higher-of daily reference", "src/risk/evaluation.py", "daily_amount_base=v[\"daily_reference\"], daily_reference=v[\"daily_reference\"]", "daily_amount_base=\"initial_balance\", daily_reference=\"day_start_balance\""),
+    # ---- candidate strategies, features, placebo and flip (anchors verified at run time)
+    ("CAND: H accepts non-inside bars (only the high is compared)", "src/strategies/h_inside_bar.py", "not (h <= mh and l >= ml)", "not (h <= mh)"),
+    ("CAND: H ignores the 1-tick offset of the buy/sell stops", "src/strategies/h_inside_bar.py", "buy, sell = mh + p.tick, ml - p.tick", "buy, sell = mh, ml"),
+    ("CAND: E2 target is not the frozen SMA", "src/strategies/e_meanrev.py", "target=float(m)", "target=float(c + side * 2.0 * abs(c - stop))"),
+    ("CAND: E2 buys strength instead of weakness", "src/strategies/e_meanrev.py", "side = 1 if z <= -p.z0 else (-1 if z >= p.z0 else 0)", "side = 1 if z >= p.z0 else (-1 if z <= -p.z0 else 0)"),
+    ("CAND: E2 cooldown disabled", "src/strategies/e_meanrev.py", "if side == 0 or ctx.i - self._last_exit[side] < p.cooldown_bars:", "if side == 0:"),
+    ("CAND: E2 efficiency gate disabled", "src/strategies/e_meanrev.py", "(p.gate and (er != er or er > p.er_max))", "False"),
+    ("CAND: C box forms after 7 compressed bars instead of 8", "src/strategies/c_compression.py", "if len(self._run) >= p.m:", "if len(self._run) >= p.m - 1:"),
+    ("CAND: C box never expires", "src/strategies/c_compression.py", "if ctx.i - born > p.expiry_bars or", "if False or"),
+    ("CAND: C break without the 0.1 ATR buffer", "src/strategies/c_compression.py", "elif a == a and c > hi + p.break_atr * a:", "elif a == a and c > hi:"),
+    ("CAND: levels - opening range keeps growing after completion", "src/features/levels.py", "if not fin and s0 <= mod[i] < s1:\n            ch = h[i] if not seen else max(ch, h[i])\n            cl = l[i] if not seen else min(cl, l[i])\n            seen = True\n        if not fin and seen and mod[i] + tfm >= s1:\n            fin = True                                   # complete", "if s0 <= mod[i] < s1 + 30:\n            ch = h[i] if not seen else max(ch, h[i])\n            cl = l[i] if not seen else min(cl, l[i])\n            seen = True\n        if not fin and seen and mod[i] + tfm >= s1:\n            fin = True                                   # complete"),
+    ("CAND: levels - previous-day high leaks the current day's high", "src/features/levels.py", "pdh[i], pdl[i], pdc[i], atrd[i] = last", "pdh[i], pdl[i], pdc[i], atrd[i] = (max(last[0], dh) if last[0] == last[0] else dh,) + last[1:]"),
+    ("CAND: levels - FVG gap-size threshold ignored", "src/features/levels.py", "(l[i] - h[i - 2]) >= g * a and", "(l[i] - h[i - 2]) >= 0 and"),
+    ("CAND: D trades outside the window", "src/strategies/d_orb.py", "if minute + tfm > wend:", "if False:"),
+    ("CAND: D2 revives a fake-out after a close back inside", "src/strategies/d_orb.py", 'st["dead"] = True                                  # closed back inside after the touch: fakeout, no trade', "pass"),
+    ("CAND: D width filter disabled", "src/strategies/d_orb.py", "if p.width_filter and (atrd != atrd", "if False and (atrd != atrd"),
+    ("CAND: B counts a close above the level as a sweep", "src/strategies/b_sweep.py", 'lv_hi_prev == lv_hi_prev and h > lv_hi_prev and c < lv_hi_prev', 'lv_hi_prev == lv_hi_prev and h > lv_hi_prev'),
+    ("CAND: B duplicate-sweep prevention disabled", "src/strategies/b_sweep.py", "if i - self._last_sweep.get(key, -10 ** 9) <= p.dup_bars:", "if False:"),
+    ("CAND: B setups never expire", "src/strategies/b_sweep.py", 'if i - s["s"] > p.n:', "if False:"),
+    ("CAND: B stop without the 0.25 ATR buffer", "src/strategies/b_sweep.py", 'stop = s["ext"] + p.buffer_atr * a if side < 0 else s["ext"] - p.buffer_atr * a', 'stop = s["ext"]'),
+    ("CAND: A ignores the direction of the 4H bias", "src/strategies/a_zones.py", "if b4 != b4 or b4 == 0 or b4 != side:", "if b4 != b4 or b4 == 0:"),
+    ("CAND: A never cancels beyond the far edge", "src/strategies/a_zones.py", '((z["side"] > 0 and c < z["far"]) or (z["side"] < 0 and c > z["far"]) or', '(False or'),
+    ("CAND: A entry offset f ignored", "src/strategies/a_zones.py", "lim = top - p.f * width if side > 0 else bot + p.f * width", "lim = top if side > 0 else bot"),
+    ("CAND: matched placebo ignores the reference timing cells", "src/strategies/placebo_matched.py", "rate = self._rate.get(int(cell), 0.0)", "rate = 0.02"),
+    ("CAND: flip does not mirror the stop", "src/strategies/placebo_matched.py", "stop=m(a.stop)", "stop=a.stop"),
+    ("CAND: flip does not mirror trailing-stop updates", "src/strategies/placebo_matched.py", "UpdateStop(2 * ctx.position.entry_fill - a.price)", "UpdateStop(a.price)"),
     ("daily loss cap ignored", "src/execution/engine.py", 'elif cfg.daily_loss_r_cap is not None and day_r[day] <= -cfg.daily_loss_r_cap:', 'elif False:'),
 ]
 
@@ -68,12 +94,23 @@ def main():
         shutil.copytree(ROOT / "src", tmp / "src")
         f = tmp / rel
         s = f.read_text(encoding="utf-8")
-        assert s.count(old) >= 1, f"mutation anchor not found: {name}"
+        if s.count(old) < 1:
+            results.append({"mutant": name, "killed": False, "killed_by": "ANCHOR NOT FOUND (stale mutant)"})
+            print("STALE    " + name + "   <-- anchor not found: update tools/mutation_check.py", flush=True)
+            shutil.rmtree(tmp, ignore_errors=True)
+            continue
         f.write_text(s.replace(old, new, 1), encoding="utf-8")
-        tests = ["tests/test_challenge.py", "tests/test_evaluation.py"] if name.startswith(("CHALLENGE", "EVALUATION")) else [
+        extra = []
+        if name.startswith("CAND"):
+            tests = ["tests/test_candidates.py", "tests/test_candidates_levels.py", "tests/test_placebo_flip.py"]
+            extra = ["-k", "not null_calibration"]
+        elif name.startswith(("CHALLENGE", "EVALUATION")):
+            tests = ["tests/test_challenge.py", "tests/test_evaluation.py"]
+        else:
+            tests = [
             "tests/test_exec_known_answer.py", "tests/test_leakage.py", "tests/test_validation_framework.py",
-            "tests/test_portfolio_stress.py", "tests/test_stats.py", "tests/test_sizing.py"]
-        r = subprocess.run([sys.executable, "-m", "pytest", "-x", "-q", "-o", f"pythonpath={tmp / 'src'}", "-p", "no:cacheprovider", *tests],
+                "tests/test_portfolio_stress.py", "tests/test_stats.py", "tests/test_sizing.py"]
+        r = subprocess.run([sys.executable, "-m", "pytest", "-x", "-q", "-o", f"pythonpath={tmp / 'src'}", "-p", "no:cacheprovider", *extra, *tests],
                            cwd=ROOT, capture_output=True, text=True)
         killed = r.returncode != 0
         first = next((l for l in r.stdout.splitlines() if l.startswith("FAILED")), "")

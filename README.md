@@ -2,7 +2,7 @@
 
 A research-first quantitative trading project for **XAUUSD (Gold)**, **NAS100/US100** and **EURUSD**, intraday, with a TradingView Pine Script v6 indicator as the eventual end product.
 
-> **Honest status (see STATUS.md):** Phases 0–2 are complete (research design, then a tested research lab: bid/ask execution simulator, look-ahead detection, experiment registry, validation gates, statistics, portfolio and prop-challenge engines, MT5 exporter). The exporter has **not yet run on a real MT5 terminal** and the lab has not yet been run on Windows. **No strategy has been evaluated on market data. No edge has been found or claimed, and there is no challenge pass probability.** Phase 3 waits for the owner's broker data. Nothing in this repository is trading advice or a profitable system. The project may conclude that no robust edge exists; that is an acceptable outcome.
+> **Honest status (see STATUS.md):** Phases 0–2 are complete (research design, then a tested research lab: bid/ask execution simulator, look-ahead detection, experiment registry, validation gates, statistics, portfolio engine, MT5 exporter) and the Phase 3 *engineering* is done without market data: the FundingPips 2-Step evaluation engine (Phase 1 → Phase 2 → Master), a conduct audit, candidate strategies H, D, E2, C, B, A, a matched placebo and a direction-flip twin. The exporter has **not yet run on a real MT5 terminal** and the lab has not yet been run on Windows. **No strategy has been evaluated on market data. No edge has been found or claimed, and there is no challenge pass probability.** Phase 3 waits for the owner's broker data. Nothing in this repository is trading advice or a profitable system. The project may conclude that no robust edge exists; that is an acceptable outcome.
 
 ## What this project does, in plain language
 Most trading indicators look great on a chart and fail with real money. This project tries to avoid that by: (1) defining every strategy with exact mathematical rules, (2) testing it on data the strategy never saw, (3) charging realistic trading costs (spread, slippage, commission), (4) counting how many things we tried so luck is not mistaken for skill, and (5) locking a final test set that we look at only once.
@@ -19,6 +19,8 @@ Most trading indicators look great on a chart and fail with real money. This pro
 | `docs/GLOSSARY.md` | Plain-language trading/stat terms |
 | `reports/phase2_report.md` | Phase 2 results, bugs found, weaknesses, Phase 3 plan |
 | `research/13_prop_challenge.md` | Prop-firm challenge model and its limits |
+| `research/14_fundingpips_rules.md` | FundingPips rules ledger: PDF-verified vs owner-stated vs UNVERIFIED |
+| `research/15_conduct_and_candidates.md` | Private-indicator constraint, conduct audit, internal daily-stop review, candidate status |
 | `tools/mt5_export/` | **Start here to supply data:** read-only MT5 export tool + step-by-step Windows guide |
 
 ## Layout
