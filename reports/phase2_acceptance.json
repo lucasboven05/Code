@@ -1,6 +1,6 @@
 {
   "pytest_totals": {
-    "passed": 383,
+    "passed": 390,
     "failed": 0,
     "skipped": 0
   },
@@ -90,6 +90,11 @@
       "failed": 0,
       "skipped": 0
     },
+    "test_third_party_data": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
     "test_tournament": {
       "passed": 14,
       "failed": 0,
@@ -121,7 +126,7 @@
   "criteria": {
     "A1": {
       "pass": true,
-      "evidence": "383 passed, 0 failed, 0 skipped"
+      "evidence": "390 passed, 0 failed, 0 skipped"
     },
     "A2": {
       "pass": true,
@@ -169,7 +174,7 @@
     },
     "A5": {
       "pass": true,
-      "evidence": "95/95 mutants killed"
+      "evidence": "99/99 mutants killed"
     },
     "A9": {
       "pass": true,
@@ -202,8 +207,12 @@
     "A21": {
       "pass": true,
       "evidence": "14 tournament tests passed; frozen grid verified: 429 configurations; runner --selftest exit code 0; tournament mutants killed 10/10"
+    },
+    "A22": {
+      "pass": true,
+      "evidence": "7 third-party adapter/guard tests passed; 3A mutants killed 4/4. No third-party performance was computed."
     }
   },
   "phase2_internal_pass": true,
-  "elapsed_s": 789.5
+  "elapsed_s": 939.4
 }

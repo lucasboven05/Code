@@ -56,12 +56,13 @@ def instruments(path="configs/instruments.yaml"):
     return yaml.safe_load(Path(path).read_text(encoding="utf-8"))["instruments"]
 
 
-def exec_cfg(asset: str, comm_rt: float, scale: float = 1.0, ins=None) -> ExecConfig:
+def exec_cfg(asset: str, comm_rt: float, scale: float = 1.0, ins=None, spread_base: float = 1.0) -> ExecConfig:
     """Pre-registered execution: next-bar fills, slippage 0.1 x spread, cost-aware geometry (8 x (spread + commission)), <= 2 trades/day, -4R day cap.
-    `scale` multiplies spread AND commission (stress 1.5x / 2x)."""
+    `scale` multiplies spread AND commission (stress 1.5x / 2x); `spread_base` is a standing spread multiplier (Phase 3A: third-party spreads are the lowest
+    available and therefore optimistic -> 1.5x), applied to the spread only (the commission is known)."""
     ins = ins or instruments()
     cp = commission_price_from_per_lot(comm_rt, ins[asset]["contract_size"]) * scale
-    return ExecConfig(spread_mult=scale, commission_price=cp, slippage_frac=0.1, min_stop_cost_mult=8, max_trades_per_day=2, daily_loss_r_cap=4.0)
+    return ExecConfig(spread_mult=scale * spread_base, commission_price=cp, slippage_frac=0.1, min_stop_cost_mult=8, max_trades_per_day=2, daily_loss_r_cap=4.0)
 
 
 def comm_for(asset: str, kind: str = "acceptance", rules_path="configs/fundingpips_rules.yaml") -> float:
@@ -188,7 +189,7 @@ def infra_splits(t0, t1, n_blocks=3, train_frac=0.4):
 
 # ------------------------------------------------------------------------------------------------ one candidate (asset x family)
 def evaluate_candidate(registry, asset, fam, entries, tr, splits, m1_region, seg_start, seg_end, *, infra, n_trials, placebo_draws, crit, provenance,
-                       ins, segment, lock_path, log=print):
+                       ins, segment, lock_path, log=print, spread_base=1.0):
     ids = [e["config_id"] for e in entries]
     screen = {c: cost_screen(tr.get(c)) for c in ids}
     usable = [c for c in ids if screen[c]["passed"]]
@@ -227,11 +228,11 @@ def evaluate_candidate(registry, asset, fam, entries, tr, splits, m1_region, seg
         return out
 
     comm = comm_for(asset)
-    s15 = oos_under(lambda: exec_cfg(asset, comm, 1.5, ins))
-    s20 = oos_under(lambda: exec_cfg(asset, comm, 2.0, ins))
-    flip = oos_under(lambda: exec_cfg(asset, comm, 1.0, ins), flip=True)
+    s15 = oos_under(lambda: exec_cfg(asset, comm, 1.5, ins, spread_base))
+    s20 = oos_under(lambda: exec_cfg(asset, comm, 2.0, ins, spread_base))
+    flip = oos_under(lambda: exec_cfg(asset, comm, 1.0, ins, spread_base), flip=True)
     base_for_pl = base_fam
-    pl = matched_placebo_test(base_for_pl, oos, exec_cfg(asset, comm, 1.0, ins), n_placebo=placebo_draws, infrastructure_test=infra,
+    pl = matched_placebo_test(base_for_pl, oos, exec_cfg(asset, comm, 1.0, ins, spread_base), n_placebo=placebo_draws, infrastructure_test=infra,
                               windows=windows, force_flat=force_flat_mask(base_for_pl.t_server), reference=f"{asset}-{fam}")
     mat = _daily_matrix(tr, ids)
     try:
@@ -241,7 +242,7 @@ def evaluate_candidate(registry, asset, fam, entries, tr, splits, m1_region, seg
     ext = {"stress_costs15_expectancy": _E(s15), "stress_double_pf": _PF(s20), "neighbourhood_pos_frac": min([s["nb_pos_frac"] for s in sel if s["config_id"]] or [0.0]),
            "pbo": pbo, "var_sr": var_sr, "placebo_p": pl["p_value_one_sided"], "beats_flip": _E(oos) > _E(flip),
            "leak_tests_ok": _leak_ok(entries, used, m1_region, fam, infra), "review_clean": False,     # C11 stays False until the Phase 7 audit
-           "reproducible": _reproducible(used, by_id, fam, m1_region, asset, ins, tr, seg_start, seg_end, comm)}
+           "reproducible": _reproducible(used, by_id, fam, m1_region, asset, ins, tr, seg_start, seg_end, comm, spread_base)}
     cr = evaluate_criteria(m, ext, crit)
     cls = "INFRASTRUCTURE ONLY"
     if not infra:
@@ -268,12 +269,12 @@ def _leak_ok(entries, used, m1_region, fam, infra) -> bool:
         return False
 
 
-def _reproducible(used, by_id, fam, m1_region, asset, ins, tr, seg_start, seg_end, comm) -> bool:
+def _reproducible(used, by_id, fam, m1_region, asset, ins, tr, seg_start, seg_end, comm, spread_base=1.0) -> bool:
     if not used:
         return False
     base = _bases(m1_region)[BASE_TF[fam]]
     e = by_id[used[0]]
-    res = run_backtest(base, FAMILY_CLASS[fam](FAMILY_PARAMS[fam](**e["params"])), exec_cfg(asset, comm, 1.0, ins), intrabar=m1_region, force_flat=force_flat_mask(base.t_server))
+    res = run_backtest(base, FAMILY_CLASS[fam](FAMILY_PARAMS[fam](**e["params"])), exec_cfg(asset, comm, 1.0, ins, spread_base), intrabar=m1_region, force_flat=force_flat_mask(base.t_server))
     a = [(t.key, t.fill_idx, t.exit_idx) for t in res.trades if not t.flags.get("censored") and seg_start <= t.fill_time < seg_end]
     b = [(t.key, t.fill_idx, t.exit_idx) for t in (tr.get(used[0]) or [])]
     return a == b
@@ -288,7 +289,7 @@ def load_partition(lock_path) -> tuple[Partition, dict]:
 
 def run_tournament(data: dict, *, out_dir, stage="development", registry_path="experiments/registry.csv", lock_path="configs/frozen_validation.lock.yaml",
                    grid_lock="configs/frozen_strategy_grid.lock.yaml", partition: Partition | None = None, scheme: dict | None = None, infra=False,
-                   placebo_draws=1000, assets=None, families=None, look_no=1, log=print) -> dict:
+                   placebo_draws=1000, assets=None, families=None, look_no=1, log=print, spread_base=1.0, label="") -> dict:
     """data: {asset: M1 BarSet}. Refuses real-data research without the validation lock; refuses any grid that differs from the frozen 429."""
     assert stage in ("development", "validation")
     entries = verify_grid(grid_lock)
@@ -327,14 +328,14 @@ def run_tournament(data: dict, *, out_dir, stage="development", registry_path="e
         for fam in sorted({e["family"] for e in ents}):
             fe = [e for e in ents if e["family"] == fam]
             log(f"[{stage}] {asset} {fam}: running {len(fe)} frozen configurations")
-            tr = run_configs(reg, asset, fe, m1_region, r0, r1, exec_cfg(asset, comm, 1.0, ins), segment=seg, purpose=f"tournament {stage}",
+            tr = run_configs(reg, asset, fe, m1_region, r0, r1, exec_cfg(asset, comm, 1.0, ins, spread_base), segment=seg, purpose=f"tournament {stage}",
                              look_id=(f"{asset}-{fam}-V{look_no}" if stage == "validation" and not infra else ""), lock_path=lock_path)
             row = evaluate_candidate(reg, asset, fam, fe, tr, splits, m1_region, r0, r1, infra=infra, n_trials=max(n_planned, reg.n_trials(include_infrastructure=True)),
-                                     placebo_draws=placebo_draws, crit=crit, provenance=m1.provenance, ins=ins, segment=seg, lock_path=lock_path, log=log)
+                                     placebo_draws=placebo_draws, crit=crit, provenance=m1.provenance, ins=ins, segment=seg, lock_path=lock_path, log=log, spread_base=spread_base)
             row["stage"] = stage
             rows.append(row)
     from validation.leaderboard import write_leaderboard
-    write_leaderboard(out, rows, infra=infra, stage=stage)
+    write_leaderboard(out, rows, infra=infra, stage=stage, label=label)
     return {"rows": rows, "out_dir": str(out)}
 
 

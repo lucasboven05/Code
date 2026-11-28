@@ -261,6 +261,8 @@ def evaluate_evaluation_policy(registry, *, family: str, strategy_name: str, ass
     if segment != "infrastructure_test":
         if provenance is Provenance.SYNTHETIC:
             raise SyntheticDataError("synthetic trades cannot be used for evaluation odds in a research segment")
+        if provenance is Provenance.THIRD_PARTY_PROXY:
+            raise ChallengeConfigError("FundingPips evaluation odds from a third-party price feed are refused (not FundingPips spreads/fills/sessions): use the MT5 export (D-059)")
         from validation.gate import require_frozen_validation
         require_frozen_validation(lock_path)
     cfg_hash = hashlib.sha256(json.dumps({"ev": ev.config_hash(), "seed": seed, "kw": ladder_kw, "n": len(ctrades)}, sort_keys=True, default=str).encode()).hexdigest()[:16]

@@ -463,6 +463,8 @@ def evaluate_challenge_policy(registry, *, family: str, strategy_name: str, asse
     if segment != "infrastructure_test":
         if provenance is Provenance.SYNTHETIC:
             raise SyntheticDataError("synthetic trades cannot be used for challenge odds in a research segment")
+        if provenance is Provenance.THIRD_PARTY_PROXY:
+            raise ChallengeConfigError("challenge odds from a third-party price feed are refused: they would say nothing reliable about the FundingPips account (D-059)")
         from validation.gate import require_frozen_validation
         require_frozen_validation(lock_path)
     cfg_hash = hashlib.sha256(json.dumps({"rules": rules.config_hash(), "risks": list(risks), "comm": list(commissions), "seed": seed,

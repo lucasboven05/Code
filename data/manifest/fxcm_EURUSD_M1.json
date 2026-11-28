@@ -1,0 +1,61 @@
+{
+  "provider": "fxcm_candle_files",
+  "symbol": "EURUSD",
+  "instrument_type": "THIRD_PARTY_PROXY",
+  "timeframe": "M1",
+  "date_range_utc": [
+    "2018-01-01T22:00:00+00:00",
+    "2018-01-12T21:58:00+00:00"
+  ],
+  "rows": 12694,
+  "data_hash": "db9399e97a1c542a83ae41c8173b0e8e3eea431897da8791d129fcd86fac1f2a",
+  "provenance": "THIRD_PARTY_PROXY",
+  "timezone_source": "broker server clock",
+  "timezone_conversion": null,
+  "volume_type": "FXCM tick count (if present) - not real volume",
+  "price_basis": "bid (ask = bid + spread; ask OHLC kept for QC)",
+  "tick_size_point": 1e-05,
+  "adjustments": "none",
+  "qc": {
+    "rows_raw": 12694,
+    "ask_ohlc_violations_dropped": 0,
+    "negative_open_spread_clipped_to_zero": 652,
+    "ask_below_bid_extremes_flagged": 2044,
+    "duplicates_dropped": 0,
+    "nan_rows_dropped": 0,
+    "ohlc_violations_dropped": 0,
+    "ohlc_violation_times_sample": [],
+    "negative_spread_dropped": 0,
+    "zero_spread_bars": 2903,
+    "zero_spread_share": 0.22869072002520877,
+    "flat_bars_share": 0.006696076886718134,
+    "spikes_flagged": 1,
+    "spike_times_top": [
+      1515673800
+    ],
+    "gaps": {
+      "2-5min": 20,
+      "5-60min": 0,
+      "1-3h": 0,
+      "3-36h": 1,
+      ">=36h": 1
+    },
+    "share_prices_on_point_grid": 1.0,
+    "rows_clean": 12694,
+    "spread_points": {
+      "median": 1.0000000000065512,
+      "p90": 2.0000000000131024,
+      "p99": 11.070000000004061,
+      "max": 75.00000000000284
+    },
+    "symbol": "EURUSD",
+    "first_utc": "2018-01-01T22:00:00+00:00",
+    "last_utc": "2018-01-12T21:58:00+00:00",
+    "server_clock_check": "n/a (UTC provider feed; server clock = NY+7h by construction)",
+    "source_files": 2,
+    "cutoff_utc": "2025-01-01"
+  },
+  "created_utc": "2026-11-28T16:06:16+00:00",
+  "phase": "3A preliminary (third-party)",
+  "cutoff_utc": "2025-01-01"
+}

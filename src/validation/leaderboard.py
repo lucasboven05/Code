@@ -24,7 +24,7 @@ def rank(rows):
     return sorted(ok, key=lambda r: (ORDER[r["class"]], -r["ci_one_sided_95_lower"], r["max_dd_R"], -r["stress15_E"]))
 
 
-def write_leaderboard(out_dir, rows, *, infra: bool, stage: str):
+def write_leaderboard(out_dir, rows, *, infra: bool, stage: str, label: str = ""):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "tournament_results.json").write_text(json.dumps([_clean(r) for r in rows], indent=2, default=str), encoding="utf-8")
@@ -32,9 +32,12 @@ def write_leaderboard(out_dir, rows, *, infra: bool, stage: str):
         if r.get("_oos"):
             prov = __import__("core.bars", fromlist=["Provenance"]).Provenance(r["provenance"])
             write_report(out / "candidates" / f"{r['asset']}_{r['family']}_{stage}", f"{r['asset']} / {r['family']} ({stage}) walk-forward OOS", r["_oos"], provenance=prov,
-                         meta={"stage": stage, "classification (mechanical)": r["class"], "criteria passed": f"{r.get('criteria_passed')}/{r.get('criteria_total')}",
+                         meta={"LABEL": label or ("" if prov.value == "BROKER_MT5" else "PRELIMINARY — NOT FUNDINGPIPS VALIDATED"), "stage": stage, "classification (mechanical)": r["class"], "criteria passed": f"{r.get('criteria_passed')}/{r.get('criteria_total')}",
                                "N_trials used for DSR": r.get("n_trials")})
     L = [f"# Tournament leaderboard — stage: {stage}", f"_generated {dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}_", ""]
+    prelim = label or ("PRELIMINARY — NOT FUNDINGPIPS VALIDATED" if any(r.get("provenance") not in (None, "BROKER_MT5") for r in rows) else "")
+    if prelim and not infra:
+        L += [f"> **{prelim}.** Third-party price feed: results say nothing about FundingPips' own spreads, fills or sessions and can never reach HISTORICALLY VALIDATED.", ""]
     if infra:
         L += ["> **INFRASTRUCTURE RUN ON SYNTHETIC DATA — software check only. Nothing below is a result, nothing is classified or ranked.**", ""]
     ranked = [] if infra else rank(rows)

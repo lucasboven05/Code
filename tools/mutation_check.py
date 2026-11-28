@@ -107,6 +107,11 @@ MUTANTS = [
     ("CAND: D accepts entries on a decision bar closing after the window", "src/strategies/d_orb.py", "if minute + tfm >= wend:                                     # the decision bar", "if False:                                     # the decision bar"),
     ("CAND: D2 retest window unbounded", "src/strategies/d_orb.py", 'if ctx.i - st["brk_i"] > p.retest_bars:', "if False:"),
     ("TOURN: no purge of training trades that exit after the train span", "src/validation/tournament.py", 'if sp["train"][0] <= t.fill_time and t.exit_time < sp["train"][1]]', 'if sp["train"][0] <= t.fill_time and t.fill_time < sp["train"][1]]'),
+    # ---- Phase 3A (third-party data) guards
+    ("3A: evaluation odds accepted from a third-party feed", "src/risk/evaluation.py", "if provenance is Provenance.THIRD_PARTY_PROXY:", "if False:"),
+    ("3A: challenge odds accepted from a third-party feed", "src/risk/challenge.py", "if provenance is Provenance.THIRD_PARTY_PROXY:", "if False:"),
+    ("3A: spread baseline also inflates the commission", "src/validation/tournament.py", "spread_mult=scale * spread_base, commission_price=cp,", "spread_mult=scale * spread_base, commission_price=cp * spread_base,"),
+    ("3A: FXCM negative open spreads dropped instead of clipped (bars lost)", "src/data/bidask.py", 'df["spread_open"] = raw_open.clip(lower=0.0)', 'df = df[raw_open >= 0]; df["spread_open"] = raw_open[raw_open >= 0]'),
     ("daily loss cap ignored", "src/execution/engine.py", 'elif cfg.daily_loss_r_cap is not None and day_r[day] <= -cfg.daily_loss_r_cap:', 'elif False:'),
 ]
 
@@ -131,6 +136,8 @@ def main():
         if name.startswith(("CAND", "AUDIT")):
             tests = ["tests/test_candidates.py", "tests/test_candidates_levels.py", "tests/test_candidates_audit.py", "tests/test_placebo_flip.py", "tests/test_exec_known_answer.py"]
             extra = ["-k", "not null_calibration"]
+        elif name.startswith("3A"):
+            tests = ["tests/test_third_party_data.py", "tests/test_tournament.py"]
         elif name.startswith("TOURN"):
             tests = ["tests/test_tournament.py"]
         elif name.startswith(("CHALLENGE", "EVALUATION")):

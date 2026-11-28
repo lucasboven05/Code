@@ -32,7 +32,11 @@ def git_commit():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--exports", help="folder produced by tools/mt5_export (contains raw/ and share_safe/)")
+    ap.add_argument("--exports", help="folder produced by tools/mt5_export (contains raw/ and share_safe/) — Phase 3B, source mt5")
+    ap.add_argument("--source", default="mt5", choices=["mt5", "fxcm", "oanda"], help="mt5 = FundingPips export (Phase 3B); fxcm/oanda = third-party feeds (Phase 3A, PRELIMINARY)")
+    ap.add_argument("--data-dir", default="", help="raw folder for --source fxcm/oanda (default data/raw/fxcm_candles or data/raw/oanda)")
+    ap.add_argument("--cutoff", default="", help="use no data at/after this UTC date (default for third-party sources: 2025-01-01 = the RESERVED shared holdout period, D-058)")
+    ap.add_argument("--spread-base", type=float, default=0.0, help="standing spread multiplier (default 1.5 for third-party sources, 1.0 for mt5)")
     ap.add_argument("--symbols", default="", help="override broker symbols, e.g. NAS100=NDX100,XAUUSD=XAUUSD")
     ap.add_argument("--stage", default="development", choices=["development", "validation"])
     ap.add_argument("--freeze-if-missing", action="store_true", help="write configs/frozen_validation.lock.yaml from the measured depth if absent")
@@ -57,24 +61,42 @@ def main(argv=None):
         print(f"\nSELFTEST OK (synthetic, infrastructure only, no meaning). Reports: {out}")
         return 0 if res["rows"] else 1
 
-    if not a.exports:
-        ap.error("--exports is required (or use --selftest)")
-    from data.ingest_mt5_export import load_mt5_export, write_manifest
     from validation.gate import choose_scheme, freeze_validation
     from validation.partition import make_partition
     from validation.tournament import run_tournament
+    import pandas as pd
+    from data.ingest_mt5_export import write_manifest
+    third = a.source != "mt5"
+    if not third and not a.exports:
+        ap.error("--exports is required for --source mt5 (or use --selftest)")
     sym = dict(ASSET_SYMBOL)
     sym.update(dict(x.split("=") for x in a.symbols.split(",") if x))
-    want = [x for x in (a.assets.split(",") if a.assets else ASSET_SYMBOL) if x]
+    default_assets = {"mt5": list(ASSET_SYMBOL), "fxcm": ["EURUSD"], "oanda": ["XAUUSD", "NAS100", "EURUSD"]}[a.source]
+    want = [x for x in (a.assets.split(",") if a.assets else default_assets) if x]
+    cutoff = a.cutoff or ("2025-01-01" if third else "")
+    spread_base = a.spread_base or (1.5 if third else 1.0)
+    label = "PRELIMINARY — NOT FUNDINGPIPS VALIDATED" if third else ""
     data, reps = {}, {}
     for asset in want:
-        print(f"loading {asset} ({sym[asset]}) ...")
-        bars, qc = load_mt5_export(a.exports, sym[asset])
+        print(f"loading {asset} from {a.source} ...")
+        if a.source == "mt5":
+            from data.ingest_mt5_export import load_mt5_export
+            bars, qc = load_mt5_export(a.exports, sym[asset])
+        elif a.source == "fxcm":
+            from data.ingest_fxcm import load_fxcm_candles
+            bars, qc = load_fxcm_candles(a.data_dir or ROOT / "data" / "raw" / "fxcm_candles", asset)
+        else:
+            from data.ingest_oanda import INSTRUMENT, POINT, load_oanda_candles
+            bars, qc = load_oanda_candles(Path(a.data_dir or ROOT / "data" / "raw" / "oanda") / INSTRUMENT[asset], asset, POINT[asset])
+        if cutoff:
+            bars = bars.slice_time(0, int(pd.Timestamp(cutoff, tz="UTC").timestamp()))
+            qc["cutoff_utc"] = cutoff
         data[asset], reps[asset] = bars, coverage_report(bars, qc)
-        write_manifest(ROOT / "data" / "manifest" / f"mt5_{asset}_M1.json", bars, qc, export_dir=a.exports)
+        write_manifest(ROOT / "data" / "manifest" / f"{a.source}_{asset}_M1.json", bars, qc, export_dir=a.exports if a.source == "mt5" else None,
+                       extra={"phase": "3A preliminary (third-party)" if third else "3B broker-specific", "cutoff_utc": cutoff or None})
     cw = write_data_reports(out / "data", reps)
     print(f"data report: {out / 'data' / 'data_quality.md'}   common depth {cw['common_depth_years']} years")
-    lock = ROOT / "configs" / "frozen_validation.lock.yaml"
+    lock = ROOT / "configs" / ("frozen_validation.lock.yaml" if not third else f"frozen_validation.3A_{a.source}.lock.yaml")
     if not lock.exists():
         scheme = choose_scheme(cw["common_depth_years"])
         if not a.freeze_if_missing:
@@ -93,7 +115,7 @@ def main(argv=None):
             print(f"\nCANNOT START THE TOURNAMENT: {e}\nThe data-quality report was still written: {out / 'data' / 'data_quality.md'}")
             return 3
         print(f"FROZEN: {lock}  (commit this file). Scheme {scheme['name']}, partition {part.as_dict()['development']} / {part.as_dict()['validation']} / holdout (not opened).")
-    res = run_tournament(data, out_dir=out, stage=a.stage, placebo_draws=a.placebo_draws, assets=want, families=[x for x in a.families.split(",") if x] or None, look_no=a.look_no)
+    res = run_tournament(data, out_dir=out, stage=a.stage, placebo_draws=a.placebo_draws, assets=want, lock_path=str(lock), spread_base=spread_base, label=label, families=[x for x in a.families.split(",") if x] or None, look_no=a.look_no)
     print(f"\nDONE. Leaderboard: {out / 'leaderboard.md'}")
     return 0 if res["rows"] else 1
 

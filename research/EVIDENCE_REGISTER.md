@@ -92,3 +92,12 @@ Chart mode = bid for XAUUSD/EURUSD/NDX100 · contract sizes 100 / 100,000 / 20 �
 | Margin/leverage model; legacy/holdout guards | IMPLEMENTED, TESTED | mutants killed |
 | Fresh-context audit of H, D, E2, C, B, A | DONE (not human/cross-model independent) | 1 critical + 6 major fixed (D-057); 20 post-audit tests; 12 mutants |
 | Candidates H, D, E2, C, B, A | IMPLEMENTED (post-audit), not TESTED on market data | class: none |
+
+## Phase 3A data acquisition (2026-11-28)
+| Component | Maturity | Evidence |
+|---|---|---|
+| FXCM candle adapter, OANDA fetcher/adapter, shared bid/ask QC (`data/bidask.py`) | IMPLEMENTED, TESTED on synthetic files/responses; FXCM adapter also run on a real 2-week sample | `tests/test_third_party_data.py`; OANDA never called with a real token |
+| Third-party data (FXCM EURUSD sample) | 2 weeks ingested, no performance computed | research/16 |
+| Phase 3A tournament mode (`--source fxcm|oanda`, cutoff, PRELIMINARY labels) | IMPLEMENTED, dry-run refuses honestly on 2-week depth | CLI dry run |
+| FundingPips odds from third-party feeds | refused by construction | 2 guards + 2 mutants |
+| Any 3A strategy result | **none exists** | — |

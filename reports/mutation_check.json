@@ -1,6 +1,6 @@
 {
-  "mutants": 95,
-  "killed": 95,
+  "mutants": 99,
+  "killed": 99,
   "details": [
     {
       "mutant": "long market entry pays BID instead of ASK",
@@ -471,6 +471,26 @@
       "mutant": "TOURN: no purge of training trades that exit after the train span",
       "killed": true,
       "killed_by": "FAILED tests/test_tournament.py::test_wf_select_picks_by_neighbourhood_median_flat_when_unstable_and_purges"
+    },
+    {
+      "mutant": "3A: evaluation odds accepted from a third-party feed",
+      "killed": true,
+      "killed_by": "FAILED tests/test_third_party_data.py::test_funding_odds_are_refused_for_third_party_feeds"
+    },
+    {
+      "mutant": "3A: challenge odds accepted from a third-party feed",
+      "killed": true,
+      "killed_by": "FAILED tests/test_third_party_data.py::test_funding_odds_are_refused_for_third_party_feeds"
+    },
+    {
+      "mutant": "3A: spread baseline also inflates the commission",
+      "killed": true,
+      "killed_by": "FAILED tests/test_third_party_data.py::test_third_party_results_are_labelled_preliminary_and_baseline_spread_a"
+    },
+    {
+      "mutant": "3A: FXCM negative open spreads dropped instead of clipped (bars lost)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_third_party_data.py::test_fxcm_reader_parses_utc_timestamps_bid_ask_and_reports_problems"
     },
     {
       "mutant": "daily loss cap ignored",

@@ -7,14 +7,14 @@
 ## One-paragraph truth
 No strategy has been evaluated on market data, **no edge has been found or claimed, and there is no pass probability for the owner's FundingPips evaluation** — nothing can produce one until broker data, a validated strategy and the frozen validation lock exist. What exists is a tested research lab and a FundingPips-accurate evaluation simulator, with every claim attacked by deliberate code mutants (all killed). Details: `reports/phase2_report.md`, `reports/phase2_acceptance.md`, `research/14`, `research/15`.
 
-## Newest (this turn): pre-data preparation
-Owner confirmations recorded (D-050…D-052): TradingView symbols `FXCM:XAUUSD`, `IG:NASDAQ`, `FXCM:EURUSD` (Essential plan), account is the $10,000 2-Step Standard under the **current** rules (legacy refused in primary runs), no add-ons, FundingPips permission for the private indicator **user-confirmed**, manual MT5 execution only, no assumption that the permission covers cloud processing of market data.
-Built: frozen 429-configuration grid with hash verification; single-command tournament runner (load/QC → coverage report → freeze from depth → registered runs → pre-registered walk-forward → stress/placebo/flip/DSR/PBO → mechanical classification → leaderboard + reports); margin/leverage model; holdout-contamination guards; a fresh-context audit of the six candidates whose critical/major findings were fixed (D-057). Tests and mutants: see `reports/phase2_acceptance.md`.
+## Newest: Phase 3A data acquisition (third-party, PRELIMINARY) — `research/16`, `research/17`, `docs/IPAD_DATA_GUIDE.md`
+Verified from the sandbox: **FXCM** public candle files give **EURUSD only** (M1 bid/ask, 2012 → 2026; no XAUUSD/Nasdaq; tick files are behind a login and not bypassed); a 2-week sample was downloaded and ingested (adapter + tests). The FXCM EULA could not be read by automated clients, so the **bulk download waits for the owner's confirmation**. **OANDA's API is reachable** and would give gold, Nasdaq-100 and a second EURUSD feed, but needs the owner's free practice account and a token entered through the secure form. **HistData** and **Dukascopy** are manual-download only and need written permission before cloud processing. Built: FXCM/OANDA adapters, gated downloaders, `--source fxcm|oanda` tournament mode (reserved 2025+ holdout, 1.5× spread baseline, PRELIMINARY labels), refusal of FundingPips odds from third-party feeds. **No strategy has been run on any third-party data yet.**
 
-## Blockers / needed from the owner
-1. **Windows PC** to run the MT5 exporter and the one-command tournament (`docs/SEND_ME_THE_DATA.md`). Nothing else blocks Phase 3.
-2. Optional, to close UNVERIFIED switches: the three FundingPips help-article texts, the trading-day definition, the platform time zone (the exporter measures it), whether Phase 2 restarts at $10,000, FundingPips' answers to `research/15` §1 questions 2–7.
-3. Commission check against real MT5 trade history (PDF says $5/lot round turn FX/metals, $0 indices).
+## What the owner can do on the iPad (details: `docs/IPAD_DATA_GUIDE.md`)
+1. **Read the FXCM EULA** (Safari, 2 minutes) and answer "FXCM EULA OK for EURUSD candles" → I download 2012–2024 EURUSD and run the preliminary EURUSD tournament.
+2. **Create a free OANDA practice account**, generate an API token, say "OANDA token ready" → I request it through the secure form and fetch gold/Nasdaq/EURUSD.
+3. Optional: HistData/Dukascopy permission e-mails (drafts in the guide).
+4. Phase 3B still needs the Windows PC + MT5 export (`docs/SEND_ME_THE_DATA.md`).
 
 ## Pending external checks
 CI for the latest push (Windows + Linux × Python 3.12/3.13); the real-terminal behaviour of the exporter; broker history depth (decides the validation scheme).
