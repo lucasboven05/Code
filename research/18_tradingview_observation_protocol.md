@@ -1,0 +1,8 @@
+# 18 — TradingView observation protocol (D-065)
+**Problem.** The owner's TradingView charts and Strategy Tester on the Essential plan reach only ≈ 10,000 bars per chart, i.e. the most recent months — inside the reserved 2025-onward period and, in particular, inside the period that would otherwise become the final broker holdout of Phase 3B. Looking at results there while still choosing candidates would contaminate that holdout.
+**Rules (fixed now, before any TradingView result exists).**
+1. TradingView indicator observation and Strategy Tester runs are **forward observation / mechanics checks**, labelled EXPERIMENTAL, and are **never used to select a strategy, a parameter, a threshold or a risk setting** for validation.
+2. The window the owner can see is declared **observed**: **from 2026-08-01 onward** (the 15-minute Strategy Tester reaches back ≈ 3.5 months from late November 2026; 5-minute ≈ 5 weeks). Observed data are excluded from every Phase 3B partition (`tools/run_tournament.py --source mt5` defaults to `--cutoff 2026-08-01`) and reserved exclusively for Phase 8 forward testing.
+3. The Phase 3B holdout is therefore the last 20% of the broker history **before 2026-08-01** (this includes most of 2025–mid 2026 and was never inspected by Python or by TradingView by the owner).
+4. Every TradingView setting tried is logged by the owner (`docs/TRADINGVIEW_TEST_WORKFLOW.md` §5); only the pre-registered grid cells are allowed; alternatives count as trials.
+5. TradingView results are reported descriptively (trade counts, cost sensitivity, implementation differences). A positive TradingView run is not evidence; a negative one is not a reason to change a frozen configuration.

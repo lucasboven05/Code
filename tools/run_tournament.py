@@ -23,6 +23,13 @@ os.chdir(ROOT)
 ASSET_SYMBOL = {"XAUUSD": "XAUUSD", "NAS100": "NDX100", "EURUSD": "EURUSD"}      # asset label -> broker symbol in the export (override with --symbols)
 
 
+def default_cutoff(source: str) -> str:
+    """Third-party feeds: nothing from 2025-01-01 (reserved shared holdout, D-058). MT5 export: nothing from 2026-08-01 - the months the owner has been able to look at
+    on TradingView charts / Strategy Tester (Essential reaches ~10,000 bars) are 'observed' and reserved for Phase 8 forward testing (D-065); the broker holdout
+    (last 20% of the remaining history) stays unobserved."""
+    return "2025-01-01" if source != "mt5" else "2026-08-01"
+
+
 def git_commit():
     try:
         return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5).stdout.strip() or "unknown"
@@ -73,7 +80,7 @@ def main(argv=None):
     sym.update(dict(x.split("=") for x in a.symbols.split(",") if x))
     default_assets = {"mt5": list(ASSET_SYMBOL), "fxcm": ["EURUSD"], "oanda": ["XAUUSD", "NAS100", "EURUSD"], "binance": ["XAUUSD", "EURUSD"]}[a.source]
     want = [x for x in (a.assets.split(",") if a.assets else default_assets) if x]
-    cutoff = a.cutoff or ("2025-01-01" if third else "")
+    cutoff = a.cutoff or default_cutoff(a.source)
     spread_base = a.spread_base or (1.5 if third else 1.0)
     label = ("PRELIMINARY — PROXY FEED (crypto-venue token, not the CFD) — NOT FUNDINGPIPS VALIDATED" if a.source == "binance" else "PRELIMINARY — NOT FUNDINGPIPS VALIDATED") if third else ""
     data, reps = {}, {}

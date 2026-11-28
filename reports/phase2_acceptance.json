@@ -1,6 +1,6 @@
 {
   "pytest_totals": {
-    "passed": 402,
+    "passed": 403,
     "failed": 0,
     "skipped": 0
   },
@@ -96,7 +96,7 @@
       "skipped": 0
     },
     "test_third_party_data": {
-      "passed": 10,
+      "passed": 11,
       "failed": 0,
       "skipped": 0
     },
@@ -131,7 +131,7 @@
   "criteria": {
     "A1": {
       "pass": true,
-      "evidence": "402 passed, 0 failed, 0 skipped"
+      "evidence": "403 passed, 0 failed, 0 skipped"
     },
     "A2": {
       "pass": true,
@@ -215,7 +215,7 @@
     },
     "A22": {
       "pass": true,
-      "evidence": "10 third-party adapter/guard tests passed; 3A mutants killed 4/4. No third-party performance was computed."
+      "evidence": "11 third-party adapter/guard tests passed; 3A mutants killed 4/4. No third-party performance was computed."
     },
     "A23": {
       "pass": true,
@@ -223,5 +223,5 @@
     }
   },
   "phase2_internal_pass": true,
-  "elapsed_s": 1228.0
+  "elapsed_s": 844.9
 }

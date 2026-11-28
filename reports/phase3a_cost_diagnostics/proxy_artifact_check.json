@@ -1,0 +1,114 @@
+{
+  "XAUUSD/H": {
+    "candidate_gross_E": [
+      -0.43741934740589217,
+      -20.265787103240864,
+      1596
+    ],
+    "flipped_gross_E": [
+      -0.18839673880223462,
+      -8.01557231534192,
+      1604
+    ],
+    "matched_placebo_gross_E_mean": -0.07311176822986389,
+    "matched_placebo_gross_E_sd": 0.027297537842337523
+  },
+  "XAUUSD/C": {
+    "candidate_gross_E": [
+      -0.41838472107227714,
+      -27.79022419311129,
+      3411
+    ],
+    "flipped_gross_E": [
+      0.17406613491253944,
+      10.752537182900072,
+      3827
+    ],
+    "matched_placebo_gross_E_mean": -0.07087233595450577,
+    "matched_placebo_gross_E_sd": 0.03190009647351266
+  },
+  "XAUUSD/D": {
+    "candidate_gross_E": [
+      -0.17139999469578018,
+      -17.199561698029946,
+      7056
+    ],
+    "flipped_gross_E": [
+      0.0813598938235544,
+      8.940308157016046,
+      7635
+    ],
+    "matched_placebo_gross_E_mean": -0.02681729979774099,
+    "matched_placebo_gross_E_sd": 0.025236520584417953
+  },
+  "XAUUSD/E2": {
+    "candidate_gross_E": [
+      0.1996269126915254,
+      16.818411363102882,
+      7419
+    ],
+    "flipped_gross_E": [
+      -0.33946184309753674,
+      -28.701854872227337,
+      6676
+    ],
+    "matched_placebo_gross_E_mean": -0.053313692429692895,
+    "matched_placebo_gross_E_sd": 0.014513004027432495
+  },
+  "EURUSD/H": {
+    "candidate_gross_E": [
+      -0.37456717868837197,
+      -15.545241622068737,
+      1063
+    ],
+    "flipped_gross_E": [
+      -0.23851653237180784,
+      -9.592450225110722,
+      1062
+    ],
+    "matched_placebo_gross_E_mean": -0.01682349070914291,
+    "matched_placebo_gross_E_sd": 0.05195204622084453
+  },
+  "EURUSD/C": {
+    "candidate_gross_E": [
+      -0.28627278705183956,
+      -11.617152051583696,
+      1245
+    ],
+    "flipped_gross_E": [
+      0.10139708212790129,
+      4.68040964023524,
+      1736
+    ],
+    "matched_placebo_gross_E_mean": -0.029458701354325816,
+    "matched_placebo_gross_E_sd": 0.03575544428679325
+  },
+  "EURUSD/D": {
+    "candidate_gross_E": [
+      -0.06047037096422399,
+      -3.5449124072300893,
+      2190
+    ],
+    "flipped_gross_E": [
+      0.001319100750800664,
+      0.09565070275698066,
+      2637
+    ],
+    "matched_placebo_gross_E_mean": -0.018745494987028884,
+    "matched_placebo_gross_E_sd": 0.021418524459872957
+  },
+  "EURUSD/E2": {
+    "candidate_gross_E": [
+      0.07058053847715291,
+      4.788517594797312,
+      4523
+    ],
+    "flipped_gross_E": [
+      -0.1975337449652139,
+      -10.800880155156216,
+      3177
+    ],
+    "matched_placebo_gross_E_mean": -0.009584228191718494,
+    "matched_placebo_gross_E_sd": 0.025891214093852224
+  }
+}

@@ -198,3 +198,14 @@ def test_binance_spot_files_without_a_header_row_load_correctly(tmp_path):
         z.writestr("PAXGUSDT-1m-2022-03.csv", body)                                          # spot style: no header
     b, rep = load_binance_klines(tmp_path / "PAXGUSDT", "XAUUSD", 0.01, assumed_spread=0.25)
     assert len(b) == 40 and b.t[0] == t0 and b.o[0] == 2000.0 and b.c[-1] == pytest.approx(2039.5)
+
+
+def test_default_cutoffs_protect_the_reserved_and_the_tradingview_observed_periods():
+    import importlib.util
+    import sys
+    saved = list(sys.path)
+    spec = importlib.util.spec_from_file_location("rt", "tools/run_tournament.py")
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    sys.path[:] = saved
+    assert m.default_cutoff("fxcm") == m.default_cutoff("oanda") == m.default_cutoff("binance") == "2025-01-01"
+    assert m.default_cutoff("mt5") == "2026-08-01"

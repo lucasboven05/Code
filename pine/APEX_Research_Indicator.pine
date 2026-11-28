@@ -657,6 +657,6 @@ if barstate.islast and showDash
     f_row(risk, 6, "Nominal risk / allowed now", "$" + str.tostring(riskUsdNom, "#.00") + " / $" + str.tostring(allowedRisk, "#.00"), color.blue)
     f_row(risk, 7, "Trades today / max", str.tostring(tradesToday) + " / " + str.tostring(maxTradesDay), tradesToday < maxTradesDay ? color.green : color.red)
     f_row(risk, 8, "Status", blockTxt, blockTxt == "OK" ? color.green : color.red)
-    f_row(risk, 9, "Contract size (lot)", str.tostring(cs, "#") + " | min lot " + str.tostring(lotMin), color.gray)
+    f_row(risk, 9, "Contract / min lot / min tick", str.tostring(cs, "#") + " / " + str.tostring(lotMin) + " / " + str.tostring(syminfo.mintick, format.mintick), color.gray)
     f_row(risk, 10, "Conduct", "no news targeting; manual MT5 execution only", color.gray)
     f_row(risk, 11, "Data", "chart feed != your MT5 feed: levels differ slightly", color.gray)
