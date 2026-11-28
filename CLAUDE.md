@@ -43,5 +43,7 @@ Every doc that mentions a feature must use these words, and `research/EVIDENCE_R
 
 - Candidate strategies (H, D, E2, C, B, A), matched placebo and direction flip exist and are registered, but NO performance exists. Their pre-registration interpretations (research/15 §4) and grids (`strategies/grids.py`, cut-only) are frozen; never evaluate anything before the validation lock exists; never present a pass probability before validated out-of-sample trades exist.
 
+- The 429 pre-registered configurations are frozen (`configs/frozen_strategy_grid.lock.yaml`, cut-only; N_trials for DSR is never below 429). The tournament (`tools/run_tournament.py`) is the only sanctioned way to evaluate them: it never opens the holdout, never marks the red-team review clean, and challenge/evaluation simulations never accept `holdout` trades. TradingView symbols are `FXCM:XAUUSD`, `IG:NASDAQ`, `FXCM:EURUSD` (MT5 execution feed differs: measure, never assume parity).
+
 ## Working with the owner
 Beginner trader: explain concepts plainly, make technical decisions yourself and log them in DECISIONS.md, ask only when blocked (data, broker symbols/specs, TradingView plan, permissions). End each phase with the 8-point report in MASTER_SPEC §30. Do not hide incomplete work. Role reviews (RED TEAM etc.) done sequentially by one model are labelled as such, never as independent reviews.

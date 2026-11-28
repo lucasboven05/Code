@@ -348,7 +348,9 @@ def test_oco_pair_only_triggered_leg_fills_and_both_triggered_cancels_both():
     r = run([SIG, (100.1, 100.9, 99.9, 100.7), (100.7, 101.0, 100.5, 100.9)], pair)
     assert len(r.trades) == 1 and r.trades[0].side == 1 and r.counters.get("oca_both_triggered", 0) == 0
     r2 = run([SIG, (100.0, 101.0, 99.0, 100.0), (100.0, 100.5, 99.5, 100.0)], pair)       # one wide bar triggers BOTH legs
-    assert r2.trades == [] and r2.counters["oca_both_triggered"] == 1
+    # one wide bar triggers BOTH legs: the pair is NOT dropped (audit F1) - the leg nearer the open fills mid-bar and is stopped out in the same bar
+    assert len(r2.trades) == 1 and r2.counters["oca_both_triggered"] == 1 and r2.trades[0].flags.get("oca_both_triggered")
+    assert r2.trades[0].exit_reason == "stop" and r2.trades[0].exit_idx == 1 and r2.trades[0].r_net < -0.9
     r3 = run([SIG, (100.1, 100.3, 99.7, 100.0), (100.0, 100.3, 99.2, 99.5), (99.5, 99.6, 99.0, 99.2)], pair)
     assert len(r3.trades) == 1 and r3.trades[0].side == -1 and r3.trades[0].fill_idx == 2   # lower leg triggers on bar 2 only
 

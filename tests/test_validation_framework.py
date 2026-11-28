@@ -159,18 +159,18 @@ def test_research_is_blocked_until_validation_is_frozen_and_stays_blocked_if_cri
     lock = tmp_path / "lock.yaml"
     grid = param_grid(GParams(base_tf=300, hold_htf_bars=6), N=[6], m=[2.0])
     with pytest.raises(ValidationNotFrozen):
-        run_grid(reg, family="G", strategy_cls=GTrend, params_list=grid, base=real_like, cfg=ExecConfig(), segment="development",
+        run_grid(reg, family="G", strategy_cls=GTrend, params_list=grid, base=real_like, cfg=ExecConfig(min_stop_cost_mult=8), segment="development",
                  purpose="blocked", asset="X", lock_path=str(lock))
     assert reg.rows() == []                                                            # nothing was even registered
     crit = tmp_path / "crit.md"; crit.write_text("criteria")
     p = make_partition(T0, T1)
     freeze_validation(lock, p, choose_scheme(10), real_like.data_hash(), "abc", criteria_files=[str(crit)])
-    df = run_grid(reg, family="G", strategy_cls=GTrend, params_list=grid, base=real_like, cfg=ExecConfig(), segment="development",
+    df = run_grid(reg, family="G", strategy_cls=GTrend, params_list=grid, base=real_like, cfg=ExecConfig(min_stop_cost_mult=8), segment="development",
                   purpose="allowed after freeze", asset="X", lock_path=str(lock))
     assert df.status.tolist() == ["completed"]
     crit.write_text("criteria RELAXED after seeing results")
     with pytest.raises(ValidationNotFrozen):
-        run_grid(reg, family="G", strategy_cls=GTrend, params_list=grid, base=real_like, cfg=ExecConfig(), segment="development",
+        run_grid(reg, family="G", strategy_cls=GTrend, params_list=grid, base=real_like, cfg=ExecConfig(min_stop_cost_mult=8), segment="development",
                  purpose="blocked again", asset="X", lock_path=str(lock))
     with pytest.raises(ValidationNotFrozen):
         freeze_validation(lock, p, choose_scheme(2), "h", "c", criteria_files=[str(crit)])    # < 3 years: nothing to freeze

@@ -21,17 +21,18 @@ def _exp(trades):
 
 
 def matched_placebo_test(base, candidate_trades, cfg, n_placebo: int = 200, seed0: int = 0, entry_kind: str = "market", expiry_bars: int = 3,
-                         candidate_factory=None, force_flat=None, infrastructure_test: bool = False, reference: str = "") -> dict:
+                         candidate_factory=None, force_flat=None, infrastructure_test: bool = False, reference: str = "", windows=None) -> dict:
     if base.provenance is Provenance.SYNTHETIC and not infrastructure_test:
         raise SyntheticDataError("the placebo test needs real data; synthetic bars are allowed only with infrastructure_test=True")
     cand_e, cand_n = _exp(candidate_trades)
     if cand_n == 0:
         raise ValueError("candidate has no completed trades")
-    profile = build_profile(candidate_trades, base, reference=reference, entry_kind=entry_kind, expiry_bars=expiry_bars)
+    profile = build_profile(candidate_trades, base, reference=reference, entry_kind=entry_kind, expiry_bars=expiry_bars, windows=windows)
+    in_win = (lambda t: True) if not windows else (lambda t: any(a <= t.fill_time < b for a, b in windows))
     es, ns = [], []
     for k in range(n_placebo):
         r = run_backtest(base, MatchedPlacebo(MatchedPlaceboParams(profile, seed=seed0 + k)), cfg, force_flat=force_flat)
-        e, n = _exp(r.trades)
+        e, n = _exp([t for t in r.trades if in_win(t)])
         es.append(e)
         ns.append(n)
     es, ns = np.array(es), np.array(ns)

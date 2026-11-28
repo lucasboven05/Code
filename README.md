@@ -30,5 +30,8 @@ Most trading indicators look great on a chart and fail with real money. This pro
 Python 3.12/3.13, numpy, pandas, PyYAML, pytest. Additional pinned dependencies (pyarrow, scipy, statsmodels, matplotlib) will be pinned in `requirements.txt` in Phase 2.
 Run tests: `python -m pytest` (208 tests). Full Phase 2 acceptance (tests + mutation + null calibration + determinism): `python tools/run_phase2_acceptance.py`. Install: `pip install -r requirements.txt` (pinned).
 
+## Running the tournament (once the MT5 export exists)
+`python tools/run_tournament.py --exports <export folder> --freeze-if-missing` — or double-click `RUN_TOURNAMENT.bat` on Windows; `RUN_SELFTEST.bat` checks the software with fake data. Guide: `docs/SEND_ME_THE_DATA.md`. Status: READY FOR MARKET DATA (`reports/ready_for_market_data.md`).
+
 ## Data
 Raw price data is **never committed and never uploaded**. Primary source = the owner's own broker data exported locally with `tools/mt5_export` (beginner guide: `tools/mt5_export/README.md`). HistData/Dukascopy are not used. Broker specs: `research/08_broker_specs.md`.

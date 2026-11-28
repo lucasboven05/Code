@@ -309,10 +309,14 @@ class Engine:
                         r = self._attempt(cand, i, o, h, l, spo, spe, pen, t, pending.active_idx, counters)
                         if r is not None:
                             fills.append((cand, r))
-                    if len(fills) > 1:                       # both legs of an OCO triggered in one bar: order unknowable -> no trade
-                        signals.append(SignalRecord(i, t, e.key, "entry", "cancelled:oca_both_triggered"))
+                    both = len(fills) > 1
+                    if both:                                 # both legs of an OCO triggered in one bar: the order of events is unknowable, and each leg's
+                        # stop is the other leg's trigger, so whichever fills first is stopped out in the same bar. Dropping the pair would delete the
+                        # worst outcomes from the sample (audit F1) -> book the leg whose trigger is nearer the open, filled MID-bar (so the conservative
+                        # same-bar stop rule applies), and flag it.
+                        fills = [min(fills, key=lambda f: abs((f[0].price if f[0].price is not None else o) - o))]
+                        fills[0] = (fills[0][0], (fills[0][1][0], "mid", fills[0][1][2]))
                         counters["oca_both_triggered"] += 1
-                        pending, fills = None, []
                     if fills:
                         e, (fill, kind, es) = fills[0]
                         side = e.side
@@ -337,6 +341,9 @@ class Engine:
                             pos.flags, pos.meta, pos.exit_now = {}, dict(e.meta), None
                             if kind == "mid":
                                 pos.flags["mid_bar_limit_fill"] = True
+                            if both:
+                                pos.flags["oca_both_triggered"] = True
+                            pos.flags["max_hold_bars"] = e.max_hold_bars
                             pending = None
                             signals.append(SignalRecord(i, t, e.key, "entry", "filled"))
                     # expiry (limit / stop orders live `expiry_bars` bars)

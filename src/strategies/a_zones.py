@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from execution.orders import CancelPending, Entry
 from features.core import atr, last_confirmed_pivot_series
-from features.levels import fvg_events, ob_events, structure_bias
+from features.levels import bos_events, fvg_events, ob_events, structure_bias
 from strategies.base import FeatureDef, Strategy
 from strategies.common import geometry_ok, target_from_rr
 
@@ -47,6 +47,9 @@ class AZones(Strategy):
         if params.zone_type not in ("fvg", "ob_fvg") or params.bias_mode not in ("4h_only", "full", "none"):
             raise ValueError("bad A params")
         self.timeframes = (params.htf_a, params.htf_b) if params.bias_mode != "none" else ()
+        self.reset()
+
+    def reset(self):
         self._fvg_hist = []             # (index, side) of recent FVG events
         self._zone = None               # the zone behind the currently pending order
 
@@ -60,7 +63,8 @@ class AZones(Strategy):
              FeatureDef("fvg_side", lambda a: fv(a)[0].astype(float), None), FeatureDef("fvg_bot", lambda a: fv(a)[1], None),
              FeatureDef("fvg_top", lambda a: fv(a)[2], None),
              FeatureDef("ob_side", lambda a: ob(a)[0].astype(float), None), FeatureDef("ob_bot", lambda a: ob(a)[1], None),
-             FeatureDef("ob_top", lambda a: ob(a)[2], None), FeatureDef("ob_b", lambda a: ob(a)[3].astype(float), None)]
+             FeatureDef("ob_top", lambda a: ob(a)[2], None), FeatureDef("ob_b", lambda a: ob(a)[3].astype(float), None),
+             FeatureDef("bos_side", lambda a: bos_events(a["c"], *last_confirmed_pivot_series(a["h"], a["l"], p.k15)).astype(float), None)]
         if p.bias_mode != "none":
             f += [FeatureDef("bias4", lambda a: structure_bias(a["h"], a["l"], p.k_htf), p.htf_a),
                   FeatureDef("bias1", lambda a: structure_bias(a["h"], a["l"], p.k_htf), p.htf_b)]
@@ -84,6 +88,7 @@ class AZones(Strategy):
         i, c = ctx.i, ctx.bar.c
         a = ctx.feature("atr")
         fs, os_ = int(ctx.feature("fvg_side")), int(ctx.feature("ob_side"))
+        bos = int(ctx.feature("bos_side"))                       # ANY first close beyond the last confirmed pivot (audit F7), not only one that forms an order block
         if fs != 0:
             self._fvg_hist.append((i, fs))
             self._fvg_hist = self._fvg_hist[-(p.ob_lookback + 3):]
@@ -91,7 +96,7 @@ class AZones(Strategy):
         if self._zone is not None:                                    # lifecycle of the zone behind the pending order
             z = self._zone
             gone = ctx.pending_key != z["key"]
-            if not gone and ((z["side"] > 0 and c < z["far"]) or (z["side"] < 0 and c > z["far"]) or (os_ != 0 and os_ == -z["side"])):
+            if not gone and ((z["side"] > 0 and c < z["far"]) or (z["side"] < 0 and c > z["far"]) or (bos != 0 and bos == -z["side"])):
                 out.append(CancelPending(z["key"]))
                 gone = True
             if gone:

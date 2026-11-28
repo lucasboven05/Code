@@ -6,6 +6,14 @@ Sources: (A) **official "FundingPips Evaluation – Terms of Use" PDF** (`assets
 
 Rule version is configurable (`configs/fundingpips_rules.yaml`): `current_2step_standard` (default) and `legacy_pre_2026_09_28` (differences unknown until the owner confirms the purchase date and pastes the Legacy page).
 
+## 0. Owner confirmations (2026-11-28, user-confirmed; details such as purchase date, phase and balance are private → `configs/local/`)
+* Account: **$10,000 2-Step Standard, 5% daily, 10% static overall, MT5, no add-ons** (no Swing, no Swap-Free), currently Phase 1, Phase 1 target $10,800, floor $9,000.
+* Purchased **after the 2026-09-28 legacy cutoff → the CURRENT rules apply** (D-051). The legacy configuration stays in `configs/fundingpips_rules.yaml` for compatibility but the primary simulations refuse it (`allow_legacy=False`).
+* Standard commissions, leverage, overnight/weekend holding and evaluation conditions apply (§2). No Swing add-on means the funded-account swing/holding extras are not assumed.
+* **FundingPips granted permission to use the private analytical TradingView indicator — recorded as USER-CONFIRMED** (the owner holds the written confirmation; I have not seen it) (D-052). Manual MT5 execution remains mandatory; the permission is **not** assumed to cover cloud processing of historical market data.
+* TradingView: Essential plan; symbols `FXCM:XAUUSD`, `IG:NASDAQ`, `FXCM:EURUSD` (owner-verified from chart screenshots).
+Still open (UNVERIFIED switches): the three help-article texts, trading-day definition, platform time zone (CE(S)T vs UTC+2/+3 — to be measured from the real MT5 export), Phase-2 start balance, Phase gap days, funded-account rules beyond the PDF.
+
 ## 1. Evaluation rules
 | # | Rule | Value | Status |
 |---|---|---|---|

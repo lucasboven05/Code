@@ -82,3 +82,13 @@ Chart mode = bid for XAUUSD/EURUSD/NDX100 · contract sizes 100 / 100,000 / 20 �
 | Matched placebo + direction flip + placebo test | IMPLEMENTED, TESTED | null-calibrated on synthetic noise (18 candidates, mean percentile 0.46, 1/18 ≥ 0.95) |
 | Pre-registered grids | IMPLEMENTED | 147/147/135 trials per asset (test) |
 | APEX as a private analytical indicator | policy (D-038) | written confirmation from FundingPips still required before live use |
+
+## Pre-data preparation (2026-11-28) — READY FOR MARKET DATA
+| Component | Maturity | Evidence |
+|---|---|---|
+| Frozen grid (429 configurations) | IMPLEMENTED, TESTED | hash-verified; tamper test; D-054/D-057 |
+| Tournament runner (`tools/run_tournament.py`, `validation/tournament.py`, `leaderboard.py`) | IMPLEMENTED, TESTED on synthetic infrastructure data only | chain test exporter→ingest→coverage→tournament; 10 mutants; **never run on market data** |
+| Data-quality / coverage reports | IMPLEMENTED, TESTED | selftest + chain test |
+| Margin/leverage model; legacy/holdout guards | IMPLEMENTED, TESTED | mutants killed |
+| Fresh-context audit of H, D, E2, C, B, A | DONE (not human/cross-model independent) | 1 critical + 6 major fixed (D-057); 20 post-audit tests; 12 mutants |
+| Candidates H, D, E2, C, B, A | IMPLEMENTED (post-audit), not TESTED on market data | class: none |

@@ -24,7 +24,6 @@ class E2Params:
     atr_len: int = 14
     hold_bars: int = 24
     cooldown_bars: int = 8
-    min_target_atr: float = 0.25          # skip if the frozen target is closer than this (cost trap); pre-registered cost-aware geometry
 
 
 class E2MeanReversion(Strategy):
@@ -32,6 +31,9 @@ class E2MeanReversion(Strategy):
 
     def __init__(self, params: E2Params = E2Params()):
         super().__init__(params)
+        self.reset()
+
+    def reset(self):
         self._last_exit = {1: -10 ** 9, -1: -10 ** 9}
         self._was = None
 
@@ -56,7 +58,7 @@ class E2MeanReversion(Strategy):
         if side == 0 or ctx.i - self._last_exit[side] < p.cooldown_bars:
             return []
         stop = c - side * p.stop_atr * a
-        if abs(m - c) < p.min_target_atr * a or not geometry_ok(abs(c - stop), a, 0.5):
+        if not geometry_ok(abs(c - stop), a, 0.5):
             return []
         self._last_exit[side] = ctx.i                                # the signal itself starts the cooldown
         return [Entry(side, stop=stop, target=float(m), max_hold_bars=p.hold_bars, key=f"E{ctx.now}{'L' if side > 0 else 'S'}",

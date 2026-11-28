@@ -35,6 +35,9 @@ class CCompression(Strategy):
     def __init__(self, params: CParams = CParams()):
         super().__init__(params)
         self.timeframes = (params.htf,) if params.slope_filter else ()
+        self.reset()
+
+    def reset(self):
         self._run = []                  # (h, l) of consecutive compressed bars
         self._box = None                # (hi, lo, born_i)
 

@@ -200,3 +200,17 @@ def ob_events(o, h, l, c, atr_arr, ph_known, pl_known, lookback: int = 8, max_wi
                         side[i], bot[i], top[i], bidx[i] = -1, l[b], h[b], b
                     break
     return side, bot, top, bidx
+
+
+def bos_events(c, ph_known, pl_known):
+    """Plain break of structure at the close of bar i: +1 = first close above the last confirmed pivot high known BEFORE i, -1 = first close below the
+    last confirmed pivot low (no displacement / order-block requirement). Used to cancel pending zone orders."""
+    n = len(c)
+    out = np.zeros(n, dtype=int)
+    for i in range(1, n):
+        hi, lo = ph_known[i - 1], pl_known[i - 1]
+        if hi == hi and c[i] > hi and c[i - 1] <= hi:
+            out[i] = 1
+        elif lo == lo and c[i] < lo and c[i - 1] >= lo:
+            out[i] = -1
+    return out

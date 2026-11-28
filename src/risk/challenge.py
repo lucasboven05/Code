@@ -23,7 +23,7 @@ from execution.config import ExecConfig
 from risk.sizing import lots_for_risk
 from validation import stats as S
 
-OOS_SOURCES = {"walk_forward_oos", "validation", "holdout"}
+OOS_SOURCES = {"walk_forward_oos", "validation"}     # NOT "holdout": the holdout is opened only through HoldoutGuard (one look per frozen candidate)
 
 
 class ChallengeOnInSample(RuntimeError):
@@ -166,7 +166,7 @@ def cal_day(k: int) -> int:
 def run_challenge(occ, specs, rules: ChallengeRules, risk_pct: float, commission_rt: float, n_days: int, bpd: int,
                   factor_cap_pct: float | None = None, account_ccy: str = "USD", factors: dict | None = None,
                   start_bar: int = 0, end_bar: int | None = None, total_open_risk_cap_pct: float | None = None,
-                  weekday0: int = 0) -> dict:
+                  weekday0: int = 0, leverage: dict | None = None, margin_cap_frac: float = 0.8) -> dict:
     """One phase on a calendar grid (every calendar day incl. weekends has `bpd` bars). occ: list of (calendar_day, ChallengeTrade).
     The phase starts at `start_bar` (a platform-day boundary) and is evaluated up to `end_bar` (horizon).
     Decisions at each entry use only information available then (realised balance, floating of positions opened earlier,
@@ -235,6 +235,12 @@ def run_challenge(occ, specs, rules: ChallengeRules, risk_pct: float, commission
         if total_open_risk_cap_pct is not None and sum(p["risk_usd"] for p in open_) + sz.realised_risk > total_open_risk_cap_pct / 100 * bal:
             skipped["OPEN_RISK_CAP"] += 1
             continue
+        margin = 0.0
+        if leverage and leverage.get(asset):                      # margin = notional / leverage; open margin must stay within a cap of equity
+            margin = sz.lots * ct.contract * ct.entry / leverage[asset]
+            if sum(p["margin"] for p in open_) + margin > margin_cap_frac * eq_now:
+                skipped["MARGIN"] += 1
+                continue
         exit_abs = nd * bpd + ct.exit_rel
         if exit_abs + 2 >= N:
             skipped["BEYOND_HORIZON"] += 1
@@ -245,7 +251,7 @@ def run_challenge(occ, specs, rules: ChallengeRules, risk_pct: float, commission
         opencnt[e_abs] += 1
         opencnt[exit_abs + 1] -= 1
         open_.append({"exit_abs": exit_abs, "pnl": pnl, "risk_usd": sz.realised_risk, "factor": fac, "entry_day": e_abs // bpd,
-                      "exit_day": exit_abs // bpd})
+                      "exit_day": exit_abs // bpd, "margin": margin})
         taken += 1
         entry_days.add(e_abs // bpd)
     bal = _realise(open_, exits, bal, 10 ** 12, both_days)

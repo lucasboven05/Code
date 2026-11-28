@@ -67,8 +67,6 @@ MUTANTS = [
     ("CAND: levels - opening range keeps growing after completion", "src/features/levels.py", "if not fin and s0 <= mod[i] < s1:\n            ch = h[i] if not seen else max(ch, h[i])\n            cl = l[i] if not seen else min(cl, l[i])\n            seen = True\n        if not fin and seen and mod[i] + tfm >= s1:\n            fin = True                                   # complete", "if s0 <= mod[i] < s1 + 30:\n            ch = h[i] if not seen else max(ch, h[i])\n            cl = l[i] if not seen else min(cl, l[i])\n            seen = True\n        if not fin and seen and mod[i] + tfm >= s1:\n            fin = True                                   # complete"),
     ("CAND: levels - previous-day high leaks the current day's high", "src/features/levels.py", "pdh[i], pdl[i], pdc[i], atrd[i] = last", "pdh[i], pdl[i], pdc[i], atrd[i] = (max(last[0], dh) if last[0] == last[0] else dh,) + last[1:]"),
     ("CAND: levels - FVG gap-size threshold ignored", "src/features/levels.py", "(l[i] - h[i - 2]) >= g * a and", "(l[i] - h[i - 2]) >= 0 and"),
-    ("CAND: D trades outside the window", "src/strategies/d_orb.py", "if minute + tfm > wend:", "if False:"),
-    ("CAND: D2 revives a fake-out after a close back inside", "src/strategies/d_orb.py", 'st["dead"] = True                                  # closed back inside after the touch: fakeout, no trade', "pass"),
     ("CAND: D width filter disabled", "src/strategies/d_orb.py", "if p.width_filter and (atrd != atrd", "if False and (atrd != atrd"),
     ("CAND: B counts a close above the level as a sweep", "src/strategies/b_sweep.py", 'lv_hi_prev == lv_hi_prev and h > lv_hi_prev and c < lv_hi_prev', 'lv_hi_prev == lv_hi_prev and h > lv_hi_prev'),
     ("CAND: B duplicate-sweep prevention disabled", "src/strategies/b_sweep.py", "if i - self._last_sweep.get(key, -10 ** 9) <= p.dup_bars:", "if False:"),
@@ -80,6 +78,35 @@ MUTANTS = [
     ("CAND: matched placebo ignores the reference timing cells", "src/strategies/placebo_matched.py", "rate = self._rate.get(int(cell), 0.0)", "rate = 0.02"),
     ("CAND: flip does not mirror the stop", "src/strategies/placebo_matched.py", "stop=m(a.stop)", "stop=a.stop"),
     ("CAND: flip does not mirror trailing-stop updates", "src/strategies/placebo_matched.py", "UpdateStop(2 * ctx.position.entry_fill - a.price)", "UpdateStop(a.price)"),
+    # ---- tournament machinery, frozen grid, new guards
+    ("TOURN: edge configurations eligible for selection", "src/validation/tournament.py", "elig = all(len(vals[k]) < 3 or 0 < idx[k] < len(vals[k]) - 1 for k in range(n_ax))", "elig = True"),
+    ("TOURN: 70% neighbourhood-positive constraint removed", "src/validation/tournament.py", "if ok < 0.70:", "if ok < 0.0:"),
+    ("TOURN: selection tie-break ignores trade frequency", "src/validation/tournament.py", "float(np.median([e for e, _, _ in st])), own_n, cid)", "float(np.median([e for e, _, _ in st])), 0, cid)"),
+    ("TOURN: per-block cost screen on the train span removed", "src/validation/tournament.py", 'if not cost_screen(own)["passed"]:', "if False:"),
+    ("TOURN: cost-first screen multiplier weakened 2x -> 0.5x", "src/validation/tournament.py", "SCREEN_MULT = 2.0", "SCREEN_MULT = 0.5"),
+    ("TOURN: DSR N_trials ignores the 429 frozen configurations", "src/validation/tournament.py", "n_trials=max(n_planned, reg.n_trials(include_infrastructure=True))", "n_trials=reg.n_trials(include_infrastructure=True)"),
+    ("TOURN: C11 (review) declared clean automatically", "src/validation/tournament.py", '"review_clean": False,', '"review_clean": True,'),
+    ("TOURN: validation stage reads through the holdout", "src/validation/tournament.py", 'else (d0, v1, "validation")', 'else (d0, part.holdout[1], "validation")'),
+    ("TOURN: frozen-grid verification disabled", "src/validation/frozen_grid.py", 'if grid_hash(e) != lock["grid_hash"] or len(e) != lock["n_total"]:', "if False:"),
+    ("EVALUATION: legacy rules accepted by the primary entry point", "src/risk/evaluation.py", 'if ev.rule_version.startswith("legacy") and not allow_legacy:', 'if False and not allow_legacy:'),
+    ("EVALUATION: holdout accepted as a challenge-simulation source", "src/risk/challenge.py", 'OOS_SOURCES = {"walk_forward_oos", "validation"}', 'OOS_SOURCES = {"walk_forward_oos", "validation", "holdout"}'),
+    ("CHALLENGE: margin cap not enforced", "src/risk/challenge.py", 'if sum(p["margin"] for p in open_) + margin > margin_cap_frac * eq_now:', 'if False:'),
+    # ---- audit follow-up (fresh-context audit F1-F12)
+    ("AUDIT: OCO pair with both legs triggered is dropped again", "src/execution/engine.py", "fills = [min(fills, key=lambda f: abs((f[0].price if f[0].price is not None else o) - o))]", "fills = []"),
+    ("AUDIT: D loses its clock-based window-end exit", "src/strategies/d_orb.py", 'return [ExitNow("window_end")]', "return []"),
+    ("AUDIT: D accepts a decision bar that closes at the window end", "src/strategies/d_orb.py", "if minute + tfm >= wend:                                     # the decision bar", "if minute + tfm > wend:                                     # the decision bar"),
+    ("AUDIT: H allows a close exactly on a mother extreme", "src/strategies/h_inside_bar.py", "if ctx.bar.c >= mh or ctx.bar.c <= ml:", "if False:"),
+    ("AUDIT: geometry rule without float tolerance", "src/strategies/common.py", "eps = 1e-9 * atr", "eps = 0.0"),
+    ("AUDIT: A cancels only on order-block BOS (not any BOS)", "src/strategies/a_zones.py", '(bos != 0 and bos == -z["side"]))', '(False))'),
+    ("AUDIT: B uses the stale previous-bar PDH/Asia level", "src/strategies/b_sweep.py", 'lv_hi_prev = cur[0] if lv_hi_prev == lv_hi_prev else float("nan")', "lv_hi_prev = lv_hi_prev"),
+    ("AUDIT: placebo holds from realised durations", "src/strategies/placebo_matched.py", "hold.append(mh if mh is not None else t.exit_idx - t.fill_idx)", "hold.append(t.exit_idx - t.fill_idx)"),
+    ("AUDIT: research run without cost-aware geometry accepted", "src/validation/runner.py", "if cfg.min_stop_cost_mult is None:", "if False:"),
+    ("AUDIT: E2 reset does not clear the cooldown", "src/strategies/e_meanrev.py", "self._last_exit = {1: -10 ** 9, -1: -10 ** 9}\n        self._was = None", "self._was = None"),
+    ("AUDIT: D stop cap loosened from 2 to 3 ATR15", "src/strategies/d_orb.py", "stop = max(lo, c - 2.0 * a15) if side > 0 else min(hi, c + 2.0 * a15)", "stop = max(lo, c - 3.0 * a15) if side > 0 else min(hi, c + 3.0 * a15)"),
+    ("AUDIT: B ignores the displacement body requirement (short)", "src/strategies/b_sweep.py", 'if s["side"] < 0 and c < s["pivot"] and c < o and body >= p.d * a:', 'if s["side"] < 0 and c < s["pivot"] and c < o:'),
+    ("CAND: D accepts entries on a decision bar closing after the window", "src/strategies/d_orb.py", "if minute + tfm >= wend:                                     # the decision bar", "if False:                                     # the decision bar"),
+    ("CAND: D2 retest window unbounded", "src/strategies/d_orb.py", 'if ctx.i - st["brk_i"] > p.retest_bars:', "if False:"),
+    ("TOURN: no purge of training trades that exit after the train span", "src/validation/tournament.py", 'if sp["train"][0] <= t.fill_time and t.exit_time < sp["train"][1]]', 'if sp["train"][0] <= t.fill_time and t.fill_time < sp["train"][1]]'),
     ("daily loss cap ignored", "src/execution/engine.py", 'elif cfg.daily_loss_r_cap is not None and day_r[day] <= -cfg.daily_loss_r_cap:', 'elif False:'),
 ]
 
@@ -101,9 +128,11 @@ def main():
             continue
         f.write_text(s.replace(old, new, 1), encoding="utf-8")
         extra = []
-        if name.startswith("CAND"):
-            tests = ["tests/test_candidates.py", "tests/test_candidates_levels.py", "tests/test_placebo_flip.py"]
+        if name.startswith(("CAND", "AUDIT")):
+            tests = ["tests/test_candidates.py", "tests/test_candidates_levels.py", "tests/test_candidates_audit.py", "tests/test_placebo_flip.py", "tests/test_exec_known_answer.py"]
             extra = ["-k", "not null_calibration"]
+        elif name.startswith("TOURN"):
+            tests = ["tests/test_tournament.py"]
         elif name.startswith(("CHALLENGE", "EVALUATION")):
             tests = ["tests/test_challenge.py", "tests/test_evaluation.py"]
         else:

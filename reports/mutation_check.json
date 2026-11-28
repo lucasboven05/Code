@@ -1,6 +1,6 @@
 {
-  "mutants": 70,
-  "killed": 70,
+  "mutants": 95,
+  "killed": 95,
   "details": [
     {
       "mutant": "long market entry pays BID instead of ASK",
@@ -225,7 +225,7 @@
     {
       "mutant": "CAND: H accepts non-inside bars (only the high is compared)",
       "killed": true,
-      "killed_by": "FAILED tests/test_candidates.py::test_h_inside_bar_oco_orders_exact_levels_and_fill"
+      "killed_by": "FAILED tests/test_candidates.py::test_h_no_signal_when_geometry_or_inside_condition_fails[inside0-mother0]"
     },
     {
       "mutant": "CAND: H ignores the 1-tick offset of the buy/sell stops",
@@ -275,22 +275,12 @@
     {
       "mutant": "CAND: levels - previous-day high leaks the current day's high",
       "killed": true,
-      "killed_by": "FAILED tests/test_candidates.py::test_b_duplicate_sweep_of_same_level_within_12_bars_is_ignored_and_matters"
+      "killed_by": "FAILED tests/test_candidates.py::test_b_pd_sweep_then_mss_emits_short_with_sweep_extreme_stop"
     },
     {
       "mutant": "CAND: levels - FVG gap-size threshold ignored",
       "killed": true,
       "killed_by": "FAILED tests/test_candidates_levels.py::test_fvg_event_at_c3_with_gap_and_displacement_rules"
-    },
-    {
-      "mutant": "CAND: D trades outside the window",
-      "killed": true,
-      "killed_by": "FAILED tests/test_candidates.py::test_d1_no_trade_inside_the_range_or_outside_the_window"
-    },
-    {
-      "mutant": "CAND: D2 revives a fake-out after a close back inside",
-      "killed": true,
-      "killed_by": "FAILED tests/test_candidates.py::test_d2_requires_touch_then_reconfirmation_and_kills_fakeouts"
     },
     {
       "mutant": "CAND: D width filter disabled",
@@ -346,6 +336,141 @@
       "mutant": "CAND: flip does not mirror trailing-stop updates",
       "killed": true,
       "killed_by": "FAILED tests/test_placebo_flip.py::test_flip_maps_actions_between_the_real_and_the_mirrored_world"
+    },
+    {
+      "mutant": "TOURN: edge configurations eligible for selection",
+      "killed": true,
+      "killed_by": "FAILED tests/test_tournament.py::test_neighbourhood_rule_with_three_valued_and_two_valued_axes_and_substructur"
+    },
+    {
+      "mutant": "TOURN: 70% neighbourhood-positive constraint removed",
+      "killed": true,
+      "killed_by": "FAILED tests/test_tournament.py::test_wf_select_picks_by_neighbourhood_median_flat_when_unstable_and_purges"
+    },
+    {
+      "mutant": "TOURN: selection tie-break ignores trade frequency",
+      "killed": true,
+      "killed_by": "FAILED tests/test_tournament.py::test_wf_select_picks_by_neighbourhood_median_flat_when_unstable_and_purges"
+    },
+    {
+      "mutant": "TOURN: per-block cost screen on the train span removed",
+      "killed": true,
+      "killed_by": "FAILED tests/test_tournament.py::test_selection_applies_the_cost_screen_on_the_train_span_only"
+    },
+    {
+      "mutant": "TOURN: cost-first screen multiplier weakened 2x -> 0.5x",
+      "killed": true,
+      "killed_by": "FAILED tests/test_tournament.py::test_selection_applies_the_cost_screen_on_the_train_span_only"
+    },
+    {
+      "mutant": "TOURN: DSR N_trials ignores the 429 frozen configurations",
+      "killed": true,
+      "killed_by": "FAILED tests/test_tournament.py::test_full_candidate_path_uses_at_least_429_trials_and_never_marks_review_clea"
+    },
+    {
+      "mutant": "TOURN: C11 (review) declared clean automatically",
+      "killed": true,
+      "killed_by": "FAILED tests/test_tournament.py::test_full_candidate_path_uses_at_least_429_trials_and_never_marks_review_clea"
+    },
+    {
+      "mutant": "TOURN: validation stage reads through the holdout",
+      "killed": true,
+      "killed_by": "FAILED tests/test_tournament.py::test_tournament_never_requests_bars_beyond_the_validation_segment"
+    },
+    {
+      "mutant": "TOURN: frozen-grid verification disabled",
+      "killed": true,
+      "killed_by": "FAILED tests/test_tournament.py::test_any_change_to_the_grid_is_detected - Fa..."
+    },
+    {
+      "mutant": "EVALUATION: legacy rules accepted by the primary entry point",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_legacy_rules_are_refused_by_the_primary_entry_point_and_holdout_is_not_a"
+    },
+    {
+      "mutant": "EVALUATION: holdout accepted as a challenge-simulation source",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_legacy_rules_are_refused_by_the_primary_entry_point_and_holdout_is_not_a"
+    },
+    {
+      "mutant": "CHALLENGE: margin cap not enforced",
+      "killed": true,
+      "killed_by": "FAILED tests/test_evaluation.py::test_margin_cap_skips_entries_that_would_exceed_the_leverage_budget"
+    },
+    {
+      "mutant": "AUDIT: OCO pair with both legs triggered is dropped again",
+      "killed": true,
+      "killed_by": "FAILED tests/test_placebo_flip.py::test_matched_placebo_limit_kind_places_retracement_orders"
+    },
+    {
+      "mutant": "AUDIT: D loses its clock-based window-end exit",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates_audit.py::test_d_exits_at_the_window_end_by_the_clock_even_when_bars_are_missing"
+    },
+    {
+      "mutant": "AUDIT: D accepts a decision bar that closes at the window end",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates_audit.py::test_d_decision_bar_must_close_before_the_window_end"
+    },
+    {
+      "mutant": "AUDIT: H allows a close exactly on a mother extreme",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates_audit.py::test_inside_bar_closing_exactly_on_a_mother_extreme_makes_no_setup"
+    },
+    {
+      "mutant": "AUDIT: geometry rule without float tolerance",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates_audit.py::test_geometry_rule_never_rejects_a_stop_exactly_on_the_cap_because_of_f"
+    },
+    {
+      "mutant": "AUDIT: A cancels only on order-block BOS (not any BOS)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_a_opposite_break_of_structure_cancels_the_pending_zone_order"
+    },
+    {
+      "mutant": "AUDIT: B uses the stale previous-bar PDH/Asia level",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates_audit.py::test_b_pd_and_asia_levels_use_the_current_value_after_a_roll_but_never_"
+    },
+    {
+      "mutant": "AUDIT: placebo holds from realised durations",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates_audit.py::test_placebo_profile_uses_the_entry_rule_max_hold_not_the_realised_dura"
+    },
+    {
+      "mutant": "AUDIT: research run without cost-aware geometry accepted",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates_audit.py::test_research_runs_refuse_a_config_without_cost_aware_geometry"
+    },
+    {
+      "mutant": "AUDIT: E2 reset does not clear the cooldown",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_e2_long_with_frozen_sma_target_and_cooldown_after_exit"
+    },
+    {
+      "mutant": "AUDIT: D stop cap loosened from 2 to 3 ATR15",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates_audit.py::test_d_stop_is_capped_at_2_atr15_and_floored_with_the_signal_timeframe_"
+    },
+    {
+      "mutant": "AUDIT: B ignores the displacement body requirement (short)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates_audit.py::test_b_displacement_body_must_reach_d_times_atr"
+    },
+    {
+      "mutant": "CAND: D accepts entries on a decision bar closing after the window",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_d1_no_trade_inside_the_range_or_outside_the_window"
+    },
+    {
+      "mutant": "CAND: D2 retest window unbounded",
+      "killed": true,
+      "killed_by": "FAILED tests/test_candidates.py::test_d2_requires_touch_then_reconfirmation_within_six_bars"
+    },
+    {
+      "mutant": "TOURN: no purge of training trades that exit after the train span",
+      "killed": true,
+      "killed_by": "FAILED tests/test_tournament.py::test_wf_select_picks_by_neighbourhood_median_flat_when_unstable_and_purges"
     },
     {
       "mutant": "daily loss cap ignored",

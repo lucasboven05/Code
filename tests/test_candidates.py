@@ -210,17 +210,24 @@ def test_d_or_follows_us_dst_week_in_utc():
     assert b.t[i] == utc("2026-03-20 14:00")
 
 
-def test_d2_requires_touch_then_reconfirmation_and_kills_fakeouts():
-    ok = [(100.2, 101.8, 100.1, 101.6),                                         # close outside (breakout)
+def test_d2_requires_touch_then_reconfirmation_within_six_bars():
+    ok = [(100.2, 101.8, 100.1, 101.6),                                         # T0: close outside (breakout)
           (101.6, 101.7, 100.9, 101.3)]                                         # touches 101.0 (low 100.9) and closes above -> entry
     b, r = run_d("2024-01-03", "14:30", ok, variant="D2")
     (i, e), = entries(r)
     assert b.t[i] == utc("2024-01-03 15:05") and e.side == 1
-    fake = [(100.2, 101.8, 100.1, 101.6), (101.6, 101.7, 100.8, 100.9),             # touch and close BACK INSIDE -> setup dead
-            (100.9, 102.0, 100.8, 101.9), (101.9, 102.2, 101.0, 102.1)]            # later closes above must not revive it
-    assert entries(run_d("2024-01-03", "14:30", fake, variant="D2")[1]) == []
+    # literal spec (audit F6): touch, close back inside, then a later close above within the 6 bars STILL enters
+    again = [(100.2, 101.8, 100.1, 101.6), (101.6, 101.7, 100.8, 100.9), (100.9, 102.0, 100.8, 101.9)]
+    (i2, _), = entries(run_d("2024-01-03", "14:30", again, variant="D2")[1])
+    assert run_d("2024-01-03", "14:30", again, variant="D2")[0].t[i2] == utc("2024-01-03 15:10")
     no_touch = [(100.2, 101.8, 100.1, 101.6)] + [(101.6, 102.5, 101.5, 102.4)] * 8
     assert entries(run_d("2024-01-03", "14:30", no_touch, variant="D2")[1]) == []        # never retests within 6 bars
+    filler = [(101.6, 102.5, 101.5, 102.4)]
+    for k, expect in ((6, 1), (7, 0)):                                                      # confirmation bar T0+6 is allowed, T0+7 is too late
+        rows = [(100.2, 101.8, 100.1, 101.6)] + filler * (k - 1) + [(101.6, 101.7, 100.9, 101.3)]
+        # make the touch happen only on the LAST bar (no earlier touch): fillers stay above 101.0 (low 101.5)
+        assert len(entries(run_d("2024-01-03", "14:30", rows, variant="D2")[1])) == expect
+
 
 
 def width_fixture(or_width, n_days=17):
@@ -378,12 +385,12 @@ def test_a_opposite_break_of_structure_cancels_the_pending_zone_order():
     p = AParams(bias_mode="none")
     s = AZones(p)
     s._zone = dict(key="K", side=1, far=100.5)
-    feats = {"atr": 1.0, "fvg_side": 0.0, "ob_side": -1.0}
+    feats = {"atr": 1.0, "fvg_side": 0.0, "ob_side": 0.0, "bos_side": -1.0}          # a plain BOS (no order block formed) must cancel (audit F7)
     ctx = SimpleNamespace(i=50, now=1, bar=SimpleNamespace(c=103.0), position=None, pending_key="K", feature=lambda n, lag=0: feats[n])
     out = s.on_bar(ctx)
     assert len(out) == 1 and isinstance(out[0], CancelPending) and out[0].key == "K" and s._zone is None
     s._zone = dict(key="K", side=1, far=100.5)
-    feats["ob_side"] = 1.0                                                           # same-direction structure break: keep the order
+    feats["bos_side"] = 1.0                                                          # same-direction structure break: keep the order
     assert s.on_bar(ctx) == [] and s._zone is not None
 
 

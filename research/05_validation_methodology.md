@@ -42,6 +42,8 @@ Primary results use E0 (next-bar-open market fills, touch+1 limits, stop-first).
 - Heatmaps (2-D slices) of `E`, PF, trade count are produced for every candidate and are part of the report.
 - Common-vs-asset-specific parameters (§18): the pooled-parameter version is the default; an asset-specific version is allowed only if the **paired bootstrap difference** in WF-OOS `E` has a 90% lower bound > 0.
 
+**Amendment 2026-11-28 (D-053, before any data and independent of any result):** structural axes (strategy variant, level family, zone type, bias mode, on/off filters) define independent sub-families; ordered numeric axes with ≥3 values use ±1 step with interior-only eligibility; numeric axes with 2 values (unavoidable edges) count as fully inside the neighbourhood. In walk-forward the cost-first screen is applied per block on the train span only, and the tie-break uses the candidate's own train trade count. The 70% / PF 1.15 constraints and the "stay flat" outcome are unchanged.
+
 ## 7. Multiple testing and selection bias
 - `experiments/registry.csv` (append-only; columns: id, date, git_commit, candidate, asset, config_hash, segment, data_manifest_hash, seed, n_configs, purpose, outcome_logged_flag). **A row is written before results are read.** N_trials = number of distinct configurations ever evaluated for the family/segment, including abandoned ones and cost-screen rejects.
 - **Deflated Sharpe Ratio** (Bailey & López de Prado 2014; formula in Appendix A to be re-derived from the paper before use): computed on the WF-OOS daily net-R series of the selected configuration using N_trials and the series' skew/kurtosis; probability that the true Sharpe > 0 after deflation.

@@ -34,7 +34,7 @@ instruments:
     commission_rt_per_lot: 5.0
     commission_rt_per_lot_stress: 10.0
     leverage: 30
-    tradingview_symbol_owner: FX:XAUUSD (prefix meaning UNVERIFIED)
+    tradingview_symbol_owner: FXCM:XAUUSD (owner-verified from chart screenshots 2026-11-28)
   NAS100:
     asset_class: equity_index_cfd
     broker_symbol: NDX100
@@ -69,7 +69,7 @@ instruments:
     commission_rt_per_lot: 0.0
     commission_rt_per_lot_stress: 5.0
     leverage: 20
-    tradingview_symbol_owner: IG:NASDAQ (prefix meaning UNVERIFIED)
+    tradingview_symbol_owner: IG:NASDAQ (owner-verified from chart screenshots 2026-11-28)
   EURUSD:
     asset_class: fx_spot
     broker_symbol: EURUSD
@@ -101,7 +101,7 @@ instruments:
     commission_rt_per_lot: 5.0
     commission_rt_per_lot_stress: 10.0
     leverage: 100
-    tradingview_symbol_owner: FX:EURUSD (prefix meaning UNVERIFIED)
+    tradingview_symbol_owner: FXCM:EURUSD (owner-verified from chart screenshots 2026-11-28)
 account:
   currency: USD
   equity_note: 'real balance is private: configs/local/account.yaml (git-ignored). Research placeholder 10000 only inside

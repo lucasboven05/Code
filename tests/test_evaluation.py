@@ -449,3 +449,40 @@ def test_evaluation_odds_guards(tmp_path):
     df = evaluate_evaluation_policy(reg, source="walk_forward_oos", segment="infrastructure_test", **kw)
     assert len(df) == 1 and reg.unfinished() == [] and reg.n_trials(include_infrastructure=True) == 1
     reg.verify()
+
+
+# ------------------------------------------------------------------------------------------ margin / leverage, legacy, holdout guards
+def test_margin_cap_skips_entries_that_would_exceed_the_leverage_budget():
+    # XAUUSD 1 lot at 2000 = 200,000 notional; at 1:30 -> 6,666.67 margin; cap = 80% of 10,000 equity = 8,000
+    a, b = ct(0, 10, 40, [0.0] * 31), ct(0, 20, 50, [0.0] * 31)
+    rules = ChallengeRules(profit_target=None, **BARE)
+    both = run([a, b], rules)
+    capped = run([a, b], rules, leverage={"XAUUSD": 30})
+    assert both["trades_taken"] == 2 and capped["trades_taken"] == 1 and capped["skipped"] == {"MARGIN": 1}
+    assert run([ct(0, 10, 40, [0.0] * 31)], rules, risk=1.3, leverage={"XAUUSD": 30})["skipped"] == {"MARGIN": 1}      # 1.3 lots -> 8,667 > 8,000
+    assert run([ct(0, 10, 40, [0.0] * 31)], rules, risk=1.0, leverage={"XAUUSD": 100})["trades_taken"] == 1
+
+
+def test_legacy_rules_are_refused_by_the_primary_entry_point_and_holdout_is_not_a_source(tmp_path):
+    from risk.challenge import ChallengeConfigError, OOS_SOURCES
+    assert "holdout" not in OOS_SOURCES
+    reg = Registry(tmp_path / "r.csv")
+    legacy = load_fundingpips_rules("legacy_pre_2026_09_28", local_path=NO_FILE)
+    kw = dict(family="G", strategy_name="x", asset_label="XAUUSD", ctrades=regime_pool(30, 15), specs=SPECS, bpd=BPD,
+              provenance=Provenance.SYNTHETIC, segment="infrastructure_test", risks=(0.5,), internal_stops=(1.0,), commissions=[{"XAUUSD": 5.0}],
+              n_outer=1, n_inner=2, block=5.0)
+    with pytest.raises(ChallengeConfigError):
+        evaluate_evaluation_policy(reg, ev=legacy, source="walk_forward_oos", **kw)
+    with pytest.raises(ChallengeOnInSample):
+        evaluate_evaluation_policy(reg, ev=ev_rules(), source="holdout", **kw)          # a challenge simulation would be a look at the holdout
+    assert reg.rows() == []
+
+
+def test_published_commissions_and_leverage_are_loaded_from_the_current_rules():
+    ev = load_fundingpips_rules(local_path=NO_FILE)
+    assert ev.commission_rt == {"XAUUSD": 5.0, "EURUSD": 5.0, "NDX100": 0.0} and ev.commission_stress == {"XAUUSD": 10.0, "EURUSD": 10.0, "NDX100": 5.0}
+    assert ev.leverage == {"XAUUSD": 30, "EURUSD": 100, "NDX100": 20}
+    book = [(0, ct(0, 10, 40, [0.0] * 31)), (0, ct(0, 20, 50, [0.0] * 31))]
+    base = replace(ev_rules(), leverage={"XAUUSD": 30})
+    res = run_evaluation(book, SPECS, base, 1.0, 0.0, 60, BPD)
+    assert res["phases"][0][1]["skipped"].get("MARGIN") == 1          # the margin model is on by default in the evaluation engine

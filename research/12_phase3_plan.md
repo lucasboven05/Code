@@ -13,6 +13,9 @@
 | E5 | **Validation framework frozen**: common M1 window and depth measured → `choose_scheme(depth)` (pre-registered table in `validation/gate.py`) → partition dates → `freeze_validation()` writes `configs/frozen_validation.lock.yaml`, committed. The runner refuses research without it | after E1 |
 | E6 | Cost model built from `spread_summary.csv` (median/p90/p95/p99 by session, ASK = bid + spread) and checked against bar spreads | after E1 |
 
+## 3.0b Pre-data preparation completed 2026-11-28 (READY FOR MARKET DATA — see `reports/ready_for_market_data.md`)
+Single command: `python tools/run_tournament.py --exports <export folder> --freeze-if-missing` (Windows: `RUN_TOURNAMENT.bat`; software check without data: `--selftest`). It loads and QC-checks the exports, writes the data-quality/coverage report, freezes the validation framework from the measured depth (E5/E6 gate), verifies the frozen 429-configuration grid (`configs/frozen_strategy_grid.lock.yaml`), runs the registered configurations on the Development segment, selects by the pre-registered walk-forward rule (D-053), stresses, runs matched placebos and flips, computes DSR (N ≥ 429)/PBO, classifies mechanically and writes the leaderboard and per-candidate reports. `--stage validation` is a counted look (max 3 per family). The holdout is never opened by this script.
+
 ## 3.1 Data and costs (first work after E1)
 1. Ingest each symbol (`load_mt5_export`), QC census, manifest; resample M5/M15/H1/H4/D on the broker clock; save to `data/processed` (git-ignored).
 2. Session spread tables by server hour/session → `SpreadModel` (time-of-day spread multiplier, stressed ×1.5/×2); decide spread semantics of the M1 `spread` field by comparing with tick-derived spreads.

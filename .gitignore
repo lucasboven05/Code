@@ -34,3 +34,4 @@ __pycache__/
 # Scratch
 scratch/
 reports/junit_*.xml
+reports/selftest_tournament/

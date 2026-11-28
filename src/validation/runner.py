@@ -30,6 +30,8 @@ def run_grid(registry: Registry, *, family: str, strategy_cls, params_list, base
     Synthetic data is only accepted for segment='infrastructure_test'."""
     if segment != "infrastructure_test":
         base.require_real_data(f"research run in segment {segment!r}")
+        if cfg.min_stop_cost_mult is None:
+            raise ValueError("research runs require the pre-registered cost-aware geometry (ExecConfig.min_stop_cost_mult, 8 x (spread + commission))")
         require_frozen_validation(lock_path)          # no research before the chronological framework is frozen
     rows, results = [], {}
     for p in params_list:

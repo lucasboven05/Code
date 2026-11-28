@@ -61,8 +61,14 @@ class PlaceboProfile:
 
 
 def build_profile(trades, base, reference: str = "", atr_len: int = 14, vol_window: int = 500, entry_kind: str = "market",
-                  expiry_bars: int = 3) -> PlaceboProfile:
+                  expiry_bars: int = 3, windows=None) -> PlaceboProfile:
+    """windows: optional [(t0, t1)] - only bars inside them count as exposure (use the walk-forward TEST blocks of the candidate)."""
     cells = cell_codes(base.t, base.h, base.l, base.c, atr_len, vol_window)
+    if windows:
+        inside = np.zeros(len(base.t), dtype=bool)
+        for a, b in windows:
+            inside |= (base.t >= a) & (base.t < b)
+        cells = np.where(inside, cells, np.nan)
     a = atr(base.h, base.l, base.c, atr_len)
     done = [t for t in trades if not t.flags.get("censored")]
     bars = {}
@@ -80,7 +86,8 @@ def build_profile(trades, base, reference: str = "", atr_len: int = 14, vol_wind
             off.append(abs(t.entry_intended - base.c[t.signal_idx]) / at)
         if t.target is not None and t.risk_price > 0:
             rr.append(abs(t.target - t.entry_fill) / t.risk_price)
-        hold.append(t.exit_idx - t.fill_idx)
+        mh = t.flags.get("max_hold_bars")                       # the strategy's time-exit RULE (audit F2), not the realised duration (which includes early exits)
+        hold.append(mh if mh is not None else t.exit_idx - t.fill_idx)
     rates = tuple(sorted((k, v / bars[k]) for k, v in cnt.items() if bars.get(k)))
     return PlaceboProfile(rates, _q(stop_atr), _q(rr) if rr else (), _q(hold), entry_kind, _q(off) if entry_kind != "market" else (0.0,),
                           expiry_bars, len(done), reference)
@@ -165,6 +172,11 @@ class DirectionFlip(Strategy):
 
     def features(self):
         return self.inner.features()
+
+    def reset(self):
+        r = getattr(self.inner, "reset", None)
+        if r:
+            r()
 
     def config_id(self):
         return "flip-" + self.inner.config_id()

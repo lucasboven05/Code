@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -39,6 +39,9 @@ class EvaluationRules:
     master_max_single_loss_pct: float = 3.0     # PDF (Master only)
     platform_clock: str = "EET_USDST"
     rule_version: str = "current_2step_standard"
+    leverage: dict = field(default_factory=dict)             # asset -> leverage (margin model); empty = no margin check
+    commission_rt: dict = field(default_factory=dict)        # published USD per lot round turn
+    commission_stress: dict = field(default_factory=dict)    # stress case
 
     def config_hash(self) -> str:
         d = {k: (v if k != "base" else self.base.config_hash()) for k, v in self.__dict__.items()}
@@ -71,7 +74,8 @@ def load_fundingpips_rules(version: str | None = None, rules_path="configs/fundi
                            gap_p1_p2_trading_days=v["phase_gap_trading_days"]["p1_to_p2"],
                            gap_p2_master_trading_days=v["phase_gap_trading_days"]["p2_to_master"],
                            master_max_single_loss_pct=v["master"]["max_single_loss_pct"], platform_clock=v["platform_clock"],
-                           rule_version=version)
+                           rule_version=version, leverage=dict(v.get("leverage", {})), commission_rt=dict(v.get("commission_rt_per_lot", {})),
+                           commission_stress=dict(v.get("commission_stress_rt_per_lot", {})))
 
 
 def _advance(bar: int, gap: int, bpd: int, weekday0: int = 0) -> int:
@@ -88,6 +92,8 @@ def run_evaluation(occ, specs, ev: EvaluationRules, risk_pct: float, commission_
                    weekday0: int = 0, internal_daily_stop_pct="default", occ_by_phase=None, **kw) -> dict:
     """commission_rt: float or dict asset->USD per lot round turn (e.g. FundingPips: XAUUSD 5, EURUSD 5, NDX100 0)."""
     comm = commission_rt
+    if "leverage" not in kw and ev.leverage:
+        kw["leverage"] = ev.leverage
     base = ev.base if internal_daily_stop_pct == "default" else replace(ev.base, internal_daily_stop_pct=internal_daily_stop_pct)
     out = {"phases": []}
     hz = lambda start, h: start + cal_day(h) * bpd
@@ -163,6 +169,8 @@ def _run_independent(groups, D, replica, blk, rng, specs, ev, risk_pct, comm, n_
     """Diagnostic: every phase draws its OWN fresh path (breaks chronological dependence)."""
     out = {"phases": []}
     start = 0
+    if "leverage" not in kw and ev.leverage:
+        kw["leverage"] = ev.leverage
     h = ev.phase_horizon_trading_days
     base = ev.base
     spec = [("phase1", replace(base, start_balance=ev.phase1_start, profit_target=ev.phase1_target), h, ev.gap_p1_p2_trading_days),
@@ -230,7 +238,8 @@ def policy_ladder(ctrades, specs, ev: EvaluationRules, bpd, risks=(0.15, 0.25, 0
                   commissions=None, **mc_kw) -> pd.DataFrame:
     """Compare risk levels x internal daily stops x commission scenarios. `commissions` = list of dicts asset->USD/lot RT
     (default: published and 2x stress). Used to choose a RISK POLICY on OOS trades only - never to tune entries."""
-    commissions = commissions or [{"XAUUSD": 5.0, "EURUSD": 5.0, "NDX100": 0.0}, {"XAUUSD": 10.0, "EURUSD": 10.0, "NDX100": 5.0}]
+    commissions = commissions or [ev.commission_rt or {"XAUUSD": 5.0, "EURUSD": 5.0, "NDX100": 0.0},
+                                   ev.commission_stress or {"XAUUSD": 10.0, "EURUSD": 10.0, "NDX100": 5.0}]
     rows = []
     for comm in commissions:
         for stop in internal_stops:
@@ -241,10 +250,12 @@ def policy_ladder(ctrades, specs, ev: EvaluationRules, bpd, risks=(0.15, 0.25, 0
 
 
 def evaluate_evaluation_policy(registry, *, family: str, strategy_name: str, asset_label: str, ctrades, specs, ev: EvaluationRules, bpd: int,
-                               source: str, provenance: Provenance, segment: str, seed: int = 0,
+                               source: str, provenance: Provenance, segment: str, seed: int = 0, allow_legacy: bool = False,
                                lock_path="configs/frozen_validation.lock.yaml", **ladder_kw):
     """The ONLY sanctioned entry point for evaluation odds: OOS trades only, registered before it runs, research segments need
     real data and the frozen validation lock. Chooses a risk policy; never tunes entries."""
+    if ev.rule_version.startswith("legacy") and not allow_legacy:
+        raise ChallengeConfigError("legacy FundingPips rules are excluded from the primary simulations (owner purchased under the current rules, D-051)")
     if source not in OOS_SOURCES:
         raise ChallengeOnInSample(f"evaluation odds accept only out-of-sample trades {sorted(OOS_SOURCES)}, got {source!r}")
     if segment != "infrastructure_test":

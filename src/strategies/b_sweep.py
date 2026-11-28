@@ -41,6 +41,9 @@ class BSweepMSS(Strategy):
         if params.family not in ("pd", "asia", "swing1h", "equal"):
             raise ValueError("unknown level family")
         self.timeframes = (params.htf,) if params.family == "swing1h" else ()
+        self.reset()
+
+    def reset(self):
         self._setups = []
         self._lvl_prev = (float("nan"), float("nan"))
         self._last_sweep = {}
@@ -69,7 +72,13 @@ class BSweepMSS(Strategy):
         i, o, h, l, c = ctx.i, ctx.bar.o, ctx.bar.h, ctx.bar.l, ctx.bar.c
         a, pk_hi, pk_lo = ctx.feature("atr"), ctx.feature("pk_hi"), ctx.feature("pk_lo")
         lv_hi_prev, lv_lo_prev = self._lvl_prev
-        self._lvl_prev = (ctx.feature("lvl_hi"), ctx.feature("lvl_lo"))
+        cur = (ctx.feature("lvl_hi"), ctx.feature("lvl_lo"))
+        if p.family in ("pd", "asia"):
+            # these levels are complete at the OPEN of their day: use the current value (fixes the stale level for one bar after a roll, audit F10),
+            # but only if the previous bar already carried a level (so a level that completes AT this bar is never compared with this bar)
+            lv_hi_prev = cur[0] if lv_hi_prev == lv_hi_prev else float("nan")
+            lv_lo_prev = cur[1] if lv_lo_prev == lv_lo_prev else float("nan")
+        self._lvl_prev = cur
         if a != a:
             return []
         cands = []

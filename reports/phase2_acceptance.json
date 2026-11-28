@@ -1,12 +1,17 @@
 {
   "pytest_totals": {
-    "passed": 346,
+    "passed": 383,
     "failed": 0,
     "skipped": 0
   },
   "pytest_per_file": {
     "test_candidates": {
       "passed": 28,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_candidates_audit": {
+      "passed": 20,
       "failed": 0,
       "skipped": 0
     },
@@ -26,7 +31,7 @@
       "skipped": 0
     },
     "test_evaluation": {
-      "passed": 42,
+      "passed": 45,
       "failed": 0,
       "skipped": 0
     },
@@ -85,6 +90,11 @@
       "failed": 0,
       "skipped": 0
     },
+    "test_tournament": {
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
     "test_validation_framework": {
       "passed": 10,
       "failed": 0,
@@ -111,7 +121,7 @@
   "criteria": {
     "A1": {
       "pass": true,
-      "evidence": "346 passed, 0 failed, 0 skipped"
+      "evidence": "383 passed, 0 failed, 0 skipped"
     },
     "A2": {
       "pass": true,
@@ -155,11 +165,11 @@
     },
     "A18": {
       "pass": true,
-      "evidence": "23 challenge-engine tests passed; challenge mutants killed: 19/19"
+      "evidence": "23 challenge-engine tests passed; challenge mutants killed: 20/20"
     },
     "A5": {
       "pass": true,
-      "evidence": "70/70 mutants killed"
+      "evidence": "95/95 mutants killed"
     },
     "A9": {
       "pass": true,
@@ -183,13 +193,17 @@
     },
     "A19": {
       "pass": true,
-      "evidence": "42 evaluation tests + 20 conduct tests passed; challenge/evaluation mutants killed 19/19 and 7/7"
+      "evidence": "45 evaluation tests + 20 conduct tests passed; challenge/evaluation mutants killed 20/20 and 9/9"
     },
     "A20": {
       "pass": true,
-      "evidence": "candidate tests {'passed': 28, 'failed': 0, 'skipped': 0}, level tests {'passed': 13, 'failed': 0, 'skipped': 0}, placebo/flip/grid tests {'passed': 15, 'failed': 0, 'skipped': 0}; registry gate passed for 18 strategies; candidate mutants killed 25/25. No performance was computed."
+      "evidence": "candidate tests {'passed': 28, 'failed': 0, 'skipped': 0}, level tests {'passed': 13, 'failed': 0, 'skipped': 0}, placebo/flip/grid tests {'passed': 15, 'failed': 0, 'skipped': 0}; registry gate passed for 18 strategies; candidate mutants killed 25/25; post-audit tests {'passed': 20, 'failed': 0, 'skipped': 0} and mutants killed 12/12. No performance was computed."
+    },
+    "A21": {
+      "pass": true,
+      "evidence": "14 tournament tests passed; frozen grid verified: 429 configurations; runner --selftest exit code 0; tournament mutants killed 10/10"
     }
   },
   "phase2_internal_pass": true,
-  "elapsed_s": 630.1
+  "elapsed_s": 789.5
 }

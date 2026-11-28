@@ -30,6 +30,9 @@ class HInsideBar(Strategy):
 
     def __init__(self, params: HParams = HParams()):
         super().__init__(params)
+        self.reset()
+
+    def reset(self):
         self._prev = None
 
     def features(self):
@@ -45,6 +48,8 @@ class HInsideBar(Strategy):
         a = ctx.feature("atr")
         h, l = ctx.bar.h, ctx.bar.l
         if a != a or not (h <= mh and l >= ml) or (mh - ml) < p.mother_min_atr * a:
+            return []
+        if ctx.bar.c >= mh or ctx.bar.c <= ml:                 # a close exactly on a mother extreme cannot form a valid OCO pair (audit F9)
             return []
         buy, sell = mh + p.tick, ml - p.tick
         sl_long, sl_short = ml, mh
