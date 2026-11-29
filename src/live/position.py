@@ -30,6 +30,7 @@ class Track:
     first: str = ""
     amb: bool = False
     first_idx: int = -1
+    hit_px: float | None = None      # V4.1: the OBSERVED price at which the stop was first crossed (a gap / fast tick can be worse than the stop level)
 
     def _span(self, b):
         return (b.l, b.h) if b.idx > self.bar else (b.c, b.c)
@@ -46,6 +47,8 @@ class Track:
             th = ch >= self.tgt if self.d > 0 else cl <= self.tgt
             if sh or th:
                 self.first, self.amb, self.first_idx = ("stop" if sh else "target"), bool(sh and th), b.idx
+                if sh:
+                    self.hit_px = min(self.stop, cl) if self.d > 0 else max(self.stop, ch)
 
 
 @dataclass(frozen=True)
@@ -99,7 +102,7 @@ def step(pos: Pos | None, b, exit_txt: str, p: Params = Params(), trk: Track | N
     d = pos.dir
     if pos.observed and trk is not None and trk.uid == pos.uid:           # LIVE: the OBSERVED chronology decides; nothing before the trigger tick can hit the stop or the target
         if trk.first == "stop":
-            return replace(pos, state=S.STOP_REACHED, term_idx=b.idx, ambiguous=trk.amb, exit_px=pos.stop,
+            return replace(pos, state=S.STOP_REACHED, term_idx=b.idx, ambiguous=trk.amb, exit_px=trk.hit_px if trk.hit_px is not None else pos.stop,
                            reason="stop touched" + (" (target also touched in the same candle after the entry: stop assumed first)" if trk.amb else ""))
         if trk.first == "target":
             return replace(pos, state=S.TARGET_REACHED, term_idx=b.idx, reason="target touched", exit_px=pos.tgt)

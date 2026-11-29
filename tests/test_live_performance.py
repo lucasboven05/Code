@@ -140,3 +140,36 @@ def test_a_breakeven_trade_ends_both_streaks():
         L.add(t)
     m = L.metrics("HISTORICAL_SIMULATION")
     assert m["max_consecutive_wins"] == 1 and m["max_consecutive_losses"] == 1 and m["breakeven"] == 2          # win, BE, win: two separate wins, not a streak of two
+
+
+def test_v41_gap_loss_exceeds_the_planned_risk_and_gross_is_before_costs():
+    """Long 2000, stop 1990, 0.10 lot: a gap fills at 1985 -> gross -1500.00? no: (1985-2000) x 0.10 x 100 = -150.00; costs 4.50; net -154.50; R = -154.50/104.50 = -1.4785 (worse than -1R: gaps are not capped)."""
+    t = trade(1, 1, 2000, 1990, 2020, 1985)
+    assert t.gross == pytest.approx(-150.0) and t.net == pytest.approx(-154.5) and t.r == pytest.approx(-154.5 / 104.5)
+    L = PF.Ledger(10_000.0)
+    L.add(t)
+    L.add(trade(2, 1, 2000, 1990, 2020, 2020))
+    m = L.metrics("HISTORICAL_SIMULATION")
+    assert m["gross_before_costs"] == pytest.approx(50.0)                        # -150 + 200 BEFORE costs
+    assert m["costs_paid"] == pytest.approx(9.0) and m["net_profit"] == pytest.approx(41.0)
+    assert m["winners_net"] == pytest.approx(195.5) and m["losers_net"] == pytest.approx(-154.5)
+    assert m["gross_before_costs"] - m["costs_paid"] == pytest.approx(m["net_profit"])
+    assert m["closed_trade_drawdown"] == pytest.approx(154.5) and "NOT included" in m["drawdown_note"]
+
+
+def test_v41_zero_trades_zero_losses_and_coverage_dates():
+    L = PF.Ledger(10_000.0)
+    m = L.metrics("FORWARD_PAPER")
+    assert m["closed"] == 0 and m["win_rate"] is None and m["profit_factor"] is None and m["first_exit_t"] is None and m["gross_before_costs"] == 0
+    L.add(trade(1, 1, 2000, 1990, 2020, 2020, cat="FORWARD_PAPER"))
+    m = L.metrics("FORWARD_PAPER")
+    assert m["profit_factor"] is None and "no losing trade" in m["profit_factor_note"] and m["first_exit_t"] == m["last_exit_t"] == 1_500_000
+    assert PF.Ledger(10_000.0).metrics("HISTORICAL_SIMULATION")["closed"] == 0                  # categories never mix
+
+
+def test_v41_duplicates_and_skipped_trades_are_counted_once_and_reported():
+    L = PF.Ledger(10_000.0)
+    t = trade(1, 1, 2000, 1990, 2020, 2020)
+    assert L.add(t) and not L.add(t)                                                           # the same setup identity cannot be recorded twice
+    L.skipped += 1
+    assert L.metrics("HISTORICAL_SIMULATION")["skipped"] == 1 and L.metrics("HISTORICAL_SIMULATION")["closed"] == 1

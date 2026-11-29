@@ -41,6 +41,10 @@ def gate(*, init=10000.0, balance=0.0, day_start_balance=0.0, day_start_equity=0
     sunday_open = ny_dow == 6 and ny_minute < 1050
     if incomplete:
         status = "UNVERIFIED: balance / day-start balance missing or inconsistent"
+    elif int_remain - open_risk <= 0:                                      # V4.1: a KNOWN hard loss-limit breach outranks stale / reset / future classification (the figures already show it)
+        status = "BLOCKED: internal daily stop reached"
+    elif daily_remain <= 0 or floor_dist <= 0:
+        status = "BLOCKED: FundingPips limit reached"
     elif not reset_confirmed:
         status = "UNVERIFIED: daily reset time not confirmed (the PDF says 00:00 CE(S)T, the owner says UTC+2/+3: research/14 row 5)"
     elif future:
@@ -49,10 +53,6 @@ def gate(*, init=10000.0, balance=0.0, day_start_balance=0.0, day_start_equity=0
         status = "UNVERIFIED: risk inputs unset or stale"
     elif stamp_before_reset and block_if_stale:
         status = "UNVERIFIED: risk figures predate today's daily reset"
-    elif int_remain - open_risk <= 0:
-        status = "BLOCKED: internal daily stop reached"
-    elif daily_remain <= 0 or floor_dist <= 0:
-        status = "BLOCKED: FundingPips limit reached"
     elif trades_today >= max_trades:
         status = "BLOCKED: max trades today"
     elif news:

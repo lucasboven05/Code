@@ -90,6 +90,7 @@ class Ctx:
     observed: bool = False           # this tick is a LIVE observed tick (history is deterministic and conservative)
     obs: tuple | None = None         # (low, high) of prices OBSERVED since the setup's trigger tick (supplied by the tracker); None = first observed tick
     obs_dir: int = 0                 # direction of the leg that was OBSERVED to trigger first (OCO): never guessed from the candle open in live
+    plan_fn: object = None           # V4.1: callable(setup, price) -> bool: a CURRENT-PRICE size plan succeeds (verified specs, valid lots / margin / geometry, acceptable net R:R); approval requires it. None = not checked
 
 
 @dataclass(frozen=True)
@@ -201,7 +202,7 @@ def _triggered(m: Machine, s: Setup, b: Bar, ctx: Ctx, p: Params, why: str) -> M
         if w == "entry window over" and m.avail:
             return replace(m, state=S.SCANNING, setup=None, reason="entry window over (was available)", avail=False, approved=False)
         return _term(m, S.ENTRY_MISSED, b.idx, "entry no longer valid: " + w, s)
-    return replace(m, state=S.BUY_NOW if s.dir > 0 else S.SELL_NOW, setup=s, reason=why if ok else w, avail=ok, approved=ok and not ctx.unverified)
+    return replace(m, state=S.BUY_NOW if s.dir > 0 else S.SELL_NOW, setup=s, reason=why if ok else w, avail=ok, approved=ok and not ctx.unverified and (ctx.plan_fn is None or bool(ctx.plan_fn(s, b.c))))
 
 
 def step(m: Machine, b: Bar, live: Live, arm: Arm | None, ctx: Ctx, p: Params = Params()) -> Machine:

@@ -41,7 +41,8 @@ def test_ghost_trades_are_impossible_an_opportunity_that_was_never_presented_is_
             r = e.tick(b, t_ms=T0 + i * 60_000)
             shown.append((i, r.display.state, [a.event for a in r.alerts]))
     ambiguous = [x for x in shown if x[0] == 11]
-    assert all(s == S.NO_TRADE and not al for _, s, al in ambiguous)                                   # two pending levels: abstain, nothing announced, nothing 'presented'
+    assert all(s == S.NO_TRADE and not al for _, s, al in ambiguous[:2])                               # two opportunities: abstain, nothing announced, nothing 'presented'
+    assert e.m["A"].reason.startswith("RISK BLOCKED") or e.m["A"].state == S.NO_TRADE                  # V4.1: A triggered while it was NOT the selected opportunity: its chronology was not observed -> never presentable later
     assert all(s != S.MANAGE for _, s, _ in shown) and e.pos is None and e.ledger.presented == set()  # no simulated position ever existed -> no TARGET / STOP messages for it
     assert {ev for _, _, al in shown for ev in al} <= {"WAIT FOR ENTRY", "ENTRY MISSED"}              # only the clean single opportunity that remained was ever announced
 

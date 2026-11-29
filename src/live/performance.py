@@ -129,6 +129,11 @@ class Ledger:
                    avg_win=gp / len(wins) if wins else None, avg_loss=gl / len(losses) if losses else None, max_consecutive_wins=best_w, max_consecutive_losses=best_l,
                    equity_curve=curve, sample=("INSUFFICIENT SAMPLE (< %d closed trades): no conclusion" % MIN_SAMPLE) if n < MIN_SAMPLE else "sample size reached - still not validation",
                    status="EXPERIMENTAL - NOT VALIDATED")
+        # V4.1 unambiguous names (the older gross_profit / gross_loss keys are the NET sums of winning / losing trades, i.e. AFTER costs)
+        out.update(winners_net=gp, losers_net=gl, gross_before_costs=sum(x.gross for x in ts), closed_trade_drawdown=dd, skipped=self.skipped,
+                   first_exit_t=ts[0].exit_t if ts else None, last_exit_t=ts[-1].exit_t if ts else None,
+                   drawdown_note="closed-trade drawdown of the SIMULATED balance (floating equity between entry and exit is NOT included)",
+                   sizing_note="frozen SIMULATED size at entry (risk % of the simulated balance): not the account-specific plan")
         return out
 
 

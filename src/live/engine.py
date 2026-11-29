@@ -15,6 +15,8 @@ from live.events import Alert, Ledger
 from live.state_machine import Bar, Ctx, Live, Machine, Params, S, TRIGGERED, step
 
 POSITION_OPEN = "a trade is already being monitored (no pyramiding)"
+MARKET_UNAVAILABLE = "market closed / data stale / unsupported chart"
+UNTRACKED = "this setup triggered while it was not the selected opportunity: its price chronology was not observed"
 
 
 @dataclass
@@ -37,6 +39,7 @@ class Engine:
         self.m = {c: Machine() for c in self.cands}
         self.pos = None
         self.trk = None                # observed-price tracker (varip analogue)
+        self.untracked = set()         # V4.1: setups that were triggered while another opportunity existed / the market was closed: never presentable later
 
     def ident(self, c: str) -> str:
         return f"{self.symbol}@{c}@{self.tf}m"
@@ -49,7 +52,7 @@ class Engine:
         self.ledger.baseline(compose(self.m, self.pos), self.pos)
 
     def tick(self, bar: Bar, inputs: dict | None = None, *, t_ms: int = 0, blocked: str = "", unverified: str = "", cost: float = 0.0, exit_txt: str = "", disabled=frozenset(),
-             observed: bool = True, plan: dict | None = None) -> TickResult:
+             observed: bool = True, plan: dict | None = None, market: int = 0, plan_check=None) -> TickResult:
         p, inputs = self.params, inputs or {}
         pos_c, trk = self.pos, self.trk
         # B state first: the observed tracker takes this tick's sample (prices before the trigger tick never count; it survives every tick of the candle, rollback included)
@@ -67,17 +70,30 @@ class Engine:
             live, arm, cancel = inputs.get(c, (Live(), None, False))
             uid = mc.setup.uid if mc.setup is not None else None
             handed = pos_t is not None and pos_t.cand == c and uid is not None and uid == pos_t.uid        # the position module holds this setup (any state): the opportunity stage hands off silently
-            blk = "" if handed else (POSITION_OPEN if pos_open else blocked)
+            if handed:
+                blk = ""
+            elif pos_open:
+                blk = POSITION_OPEN
+            elif market != 0 and observed:                                 # V4.1: no NEW entry opportunity while the market is closed / the feed stale / the chart unsupported
+                blk = blocked or MARKET_UNAVAILABLE
+            elif uid is not None and uid in self.untracked:
+                blk = blocked or UNTRACKED
+            else:
+                blk = blocked
+            pfn = None if plan_check is None else (lambda st, px, c=c: plan_check(c, st, px))
             obs, obs_dir = obs_of(uid)
-            new[c] = step(mc, bar, live, arm, Ctx(cancel, blk, cost, handed, unverified, self.ident(c), observed, obs, obs_dir), p)
-        if observed and self.trk is None:                                 # the first live trigger starts the tracker at ITS trigger tick and records the setup's data
+            new[c] = step(mc, bar, live, arm, Ctx(cancel, blk, cost, handed, unverified, self.ident(c), observed, obs, obs_dir, plan_fn=pfn), p)
+        if observed and market == 0:                                      # V4.1: the tracker belongs to the SELECTED opportunity only; an unselected / abstained trigger must not occupy it
+            sel0 = compose(new, pos_t)
             for c in sorted(new):
                 mc = new[c]
-                if mc.state in TRIGGERED and mc.setup is not None and mc.setup.dir != 0:
-                    st = mc.setup
-                    self.trk = trk = P.Track(st.uid, st.trig_idx, st.dir, st.stop, st.tgt, c, st.kind, st.hold, st.ref)
-                    trk.update(bar)
-                    break
+                if mc.state in TRIGGERED and mc.setup is not None and mc.setup.dir != 0 and mc.setup.uid not in self.untracked:
+                    if self.trk is None and sel0.cand == c and sel0.state in TRIGGERED and sel0.avail:
+                        st = mc.setup
+                        self.trk = trk = P.Track(st.uid, st.trig_idx, st.dir, st.stop, st.tgt, c, st.kind, st.hold, st.ref)
+                        trk.update(bar)
+                    elif self.trk is None or self.trk.uid != mc.setup.uid:
+                        self.untracked.add(mc.setup.uid)
         if self.trk is not None:
             for c, mc in new.items():                                     # the simulated fill becomes known: at the trigger tick (pending) or the next open (candle-close signal)
                 if mc.state in TRIGGERED and mc.setup is not None and mc.setup.uid == self.trk.uid and mc.setup.entry is not None and self.trk.entry is None:
