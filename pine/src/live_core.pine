@@ -189,7 +189,7 @@ type MV
     int st = 0
     int prevSt = 0
     int sid = 0
-    int ep = -1
+    int ep = 0
     bool avail = false
     int dir = 0
     float ref = na
@@ -201,10 +201,10 @@ type MV
     int born = 0
     int expiry = 0
     int hold = 0
-    int trig = -1
-    int entryIdx = -1
+    int trig = 0
+    int entryIdx = 0
     string why = ""
-    int termIdx = -1000000
+    int termIdx = 0
     bool oL = false
     float xL = na
     float sL = na
@@ -227,20 +227,20 @@ type MV
 
 type PV
     bool on = false
-    int cand = -1
+    int cand = 0
     int sid = 0
     int dir = 0
     string kind = ""
     float entry = na
-    int entryIdx = -1
-    int trig = -1
+    int entryIdx = 0
+    int trig = 0
     float stop = na
     float tgt = na
     int hold = 0
     float tbl = na
     float tbh = na
-    int st = ST_MANAGE
-    int termIdx = -1000000
+    int st = 9  // ST_MANAGE (a literal: Pine forbids variables as UDT field defaults, CE10132)
+    int termIdx = 0
     string why = ""
     bool amb = false
     bool obs = false
@@ -663,6 +663,14 @@ mvs.push(mC)
 mvs.push(mD)
 mvs.push(mE)
 mvs.push(mH)
+MV mvNone = MV.new()
+// guarded accessors: Pine v6 reads NEGATIVE array indices from the END (CODES.get(-1) would silently be 'H'), so every candidate-indexed lookup goes through these
+f_mv(int i) =>
+    i >= 0 and i <= 5 ? mvs.get(i) : mvNone
+f_code(int i) =>
+    i >= 0 and i <= 5 ? CODES.get(i) : "-"
+f_plainN(int i) =>
+    i >= 0 and i <= 5 ? PLAIN.get(i) : "-"
 
 f_isOpp(MV m) =>
     m.st == ST_WAITENTRY or ((m.st == ST_BUY or m.st == ST_SELL) and m.avail)
@@ -734,9 +742,9 @@ if pv.on and pv.st == ST_MANAGE
         if sameI < 0 and i == pv.cand and mvs.get(i).sid == pv.sid and f_isTrig(mvs.get(i))
             sameI := i
     if sameI >= 0
-        dState := mvs.get(sameI).st
+        dState := f_mv(sameI).st
         dFocus := sameI
-        dWhy := mvs.get(sameI).why
+        dWhy := f_mv(sameI).why
     else
         dState := ST_MANAGE
         dFocus := pv.cand
@@ -755,13 +763,13 @@ else
         dState := ST_NOTRADE
         dWhy := str.tostring(nOpp) + " unvalidated candidates are active at once - abstaining (no validated arbitration policy)"
     else if nOpp == 1
-        dState := mvs.get(actI).st
+        dState := f_mv(actI).st
         dFocus := actI
         dWhy := "single active candidate"
     else if waitI >= 0
-        dState := mvs.get(waitI).st
+        dState := f_mv(waitI).st
         dFocus := waitI
-        dWhy := mvs.get(waitI).why
+        dWhy := f_mv(waitI).why
     else
         int topStage = 0
         for i = 0 to 5
@@ -783,7 +791,7 @@ else
                 dState := ST_WATCH
                 dWhy := "mixed directions among candidates"
             else
-                dState := mvs.get(firstI).st
+                dState := f_mv(firstI).st
                 dFocus := firstI
                 dWhy := "developing"
         else
@@ -799,15 +807,15 @@ else
                 ti := pv.cand
                 tiPos := true
             if ti >= 0
-                dState := tiPos ? pv.st : mvs.get(ti).st
+                dState := tiPos ? pv.st : f_mv(ti).st
                 dFocus := ti
                 dPos := tiPos
-                dWhy := tiPos ? pv.why : mvs.get(ti).why
+                dWhy := tiPos ? pv.why : f_mv(ti).why
 hasFocus = dFocus >= 0
 MV fmv = mvs.get(hasFocus ? dFocus : 0)
 dAvail = hasFocus and not dPos and (dState == ST_BUY or dState == ST_SELL) and fmv.avail
 dDirV = not hasFocus ? 0 : dPos or dState == ST_MANAGE ? pv.dir : dState == ST_PREP_BUY ? 1 : dState == ST_PREP_SELL ? -1 : fmv.dir
-dId = not hasFocus ? "" : (dPos or dState == ST_MANAGE) and pv.on ? CODES.get(pv.cand) + "-" + str.tostring(pv.sid) : f_setupId(dFocus)
+dId = not hasFocus ? "" : (dPos or dState == ST_MANAGE) and pv.on ? f_code(pv.cand) + "-" + str.tostring(pv.sid) : f_setupId(dFocus)
 useP = dPos or dState == ST_MANAGE
 vDir = dDirV
 vRef = useP ? pv.entry : fmv.ref
@@ -829,3 +837,11 @@ array<float> refUp = array.from(aZtLv, bHi, cBoxH, orH, eSma, hQualLv ? high[1] 
 array<float> refDn = array.from(aZbLv, bLo, cBoxL, orL, float(na), hQualLv ? low[1] : float(na))
 array<string> refUpN = array.from("FVG TOP", bUpN, "SQUEEZE BOX TOP", "OPENING RANGE HIGH", "MEAN (reversion target)", "BUY TRIGGER: previous candle high")
 array<string> refDnN = array.from("FVG BOTTOM", bDnN, "SQUEEZE BOX BOTTOM", "OPENING RANGE LOW", "", "SELL TRIGGER: previous candle low")
+f_refu(int i) =>
+    i >= 0 and i <= 5 ? refUp.get(i) : float(na)
+f_refd(int i) =>
+    i >= 0 and i <= 5 ? refDn.get(i) : float(na)
+f_refun(int i) =>
+    i >= 0 and i <= 5 ? refUpN.get(i) : ""
+f_refdn(int i) =>
+    i >= 0 and i <= 5 ? refDnN.get(i) : ""

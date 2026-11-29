@@ -183,16 +183,16 @@ if barstate.islast
             f_setLine(2, vBorn, vTgt, color.green, "TARGET " + f_px(vTgt))
     // named trigger / reference level while the focus candidate is still forming (dotted = DEVELOPING; entry / stop / target above are FROZEN)
     if showRefs and hasFocus and isEarly
-        ru = refUp.get(dFocus)
-        rd = refDn.get(dFocus)
+        ru = f_refu(dFocus)
+        rd = f_refd(dFocus)
         if not na(ru)
-            f_setLine(6, bar_index - 15, ru, dFocus == 4 ? color.gray : color.orange, (dFocus == 4 ? "" : "WATCH TRIGGER: ") + refUpN.get(dFocus) + " " + f_px(ru) + " (developing)")
+            f_setLine(6, bar_index - 15, ru, dFocus == 4 ? color.gray : color.orange, (dFocus == 4 ? "" : "WATCH TRIGGER: ") + f_refun(dFocus) + " " + f_px(ru) + " (developing)")
         if not na(rd)
-            f_setLine(7, bar_index - 15, rd, color.orange, "WATCH TRIGGER: " + refDnN.get(dFocus) + " " + f_px(rd) + " (developing)")
+            f_setLine(7, bar_index - 15, rd, color.orange, "WATCH TRIGGER: " + f_refdn(dFocus) + " " + f_px(rd) + " (developing)")
     // zone box (imbalance zone / order block / squeeze box): STANDARD and RESEARCH
     if showZones and not isSimple and hasFocus and (dFocus == 0 or dFocus == 2) and (isEarly or isPend or isAvailEntry)
-        zt = isEarly ? refUp.get(dFocus) : fmv.zT
-        zb = isEarly ? refDn.get(dFocus) : fmv.zB
+        zt = isEarly ? f_refu(dFocus) : fmv.zT
+        zb = isEarly ? f_refd(dFocus) : fmv.zB
         if not na(zt) and not na(zb)
             box.set_lefttop(zBox, isEarly ? bar_index - 8 : fmv.born - 6, zt)
             box.set_rightbottom(zBox, bar_index + 2, zb)
@@ -346,7 +346,7 @@ if isRt
                 a_devId := ""
             else if confirmed
                 if a_devEmitted
-                    f_req("OPPORTUNITY WITHDRAWN", a_devId, CODES.get(a_devCand), "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | OPPORTUNITY WITHDRAWN | " + a_devId + ": the warning conditions disappeared before the candle closed. Nothing to do.", "warning withdrawn", "wd", a_devDir, na, na, na, na)
+                    f_req("OPPORTUNITY WITHDRAWN", a_devId, f_code(a_devCand), "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | OPPORTUNITY WITHDRAWN | " + a_devId + ": the warning conditions disappeared before the candle closed. Nothing to do.", "warning withdrawn", "wd", a_devDir, na, na, na, na)
                 a_devId := ""
         // 2) transition of the displayed event identity
         if dispEv == ""
@@ -370,27 +370,27 @@ if isRt
             else if dispDev
                 if a_devId != "" and a_devId != dId
                     if a_devEmitted
-                        f_req("OPPORTUNITY WITHDRAWN", a_devId, CODES.get(a_devCand), "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | OPPORTUNITY WITHDRAWN | " + a_devId + ": replaced by a different warning. Nothing to do.", "warning replaced", "wd", a_devDir, na, na, na, na)
+                        f_req("OPPORTUNITY WITHDRAWN", a_devId, f_code(a_devCand), "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | OPPORTUNITY WITHDRAWN | " + a_devId + ": replaced by a different warning. Nothing to do.", "warning replaced", "wd", a_devDir, na, na, na, na)
                     a_devId := ""
                 if a_devId == ""
                     a_devId := dId
                     a_devCand := dFocus
                     a_devDir := dDirV
                     a_devEmitted := false
-                devKey = CODES.get(dFocus) + str.tostring(dDirV)
+                devKey = f_code(dFocus) + str.tostring(dDirV)
                 if bar_index - (a_lastDevKey == devKey ? a_lastDevBar : -1000000) < 4 and not a_devEmitted
                     a_dropCool += 1
                 else
-                    f_req(dispEv, dId, CODES.get(dFocus), "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | " + dShow + " | " + evHead, vWhy, "dev", dDirV, vRef, vStop, vTgt, vEntry)
+                    f_req(dispEv, dId, f_code(dFocus), "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | " + dShow + " | " + evHead, vWhy, "dev", dDirV, vRef, vStop, vTgt, vEntry)
             else
-                f_req(dispEv, dId, hasFocus ? CODES.get(dFocus) : "-", "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | " + (dispEv == "ENTRY UNAVAILABLE" ? "ENTRY NO LONGER AVAILABLE" : dShow) + " | OPPORTUNITY: " + evHead + (evLev != "" ? " | " + evLev : "") + evRisk, vWhy, "evt", dDirV, vRef, vStop, vTgt, vEntry)
+                f_req(dispEv, dId, hasFocus ? f_code(dFocus) : "-", "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | " + (dispEv == "ENTRY UNAVAILABLE" ? "ENTRY NO LONGER AVAILABLE" : dShow) + " | OPPORTUNITY: " + evHead + (evLev != "" ? " | " + evLev : "") + evRisk, vWhy, "evt", dDirV, vRef, vStop, vTgt, vEntry)
         // 3) position stream (only a position that was adopted on a LIVE bar)
         if posIdent == ""
             a_posIdent := ""
         else if posIdent != a_posIdent
             a_posIdent := posIdent
             if pv.obs
-                f_req(ST_NAMES.get(pv.st), dId, CODES.get(pv.cand), "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | " + DISP.get(pv.st) + " | SIMULATED TRADE: " + f_headline(pv.st, true, "") + " | ENTRY (simulated) " + f_px(pv.entry) + " | STOP " + f_px(pv.stop) + " | TARGET " + f_px(pv.tgt), pv.why, "pos", pv.dir, pv.entry, pv.stop, pv.tgt, pv.entry)
+                f_req(ST_NAMES.get(pv.st), dId, f_code(pv.cand), "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | " + DISP.get(pv.st) + " | SIMULATED TRADE: " + f_headline(pv.st, true, "") + " | ENTRY (simulated) " + f_px(pv.entry) + " | STOP " + f_px(pv.stop) + " | TARGET " + f_px(pv.tgt), pv.why, "pos", pv.dir, pv.entry, pv.stop, pv.tgt, pv.entry)
 // delivery: preferences, rolling alert budget, observed timestamp, distinct event id, journal line - in the order the events happened
 eligLine = " | ELIGIBILITY (risk data " + (na(stampAgeH) ? "never stamped" : "stamped " + str.format_time(riskStamp, "yyyy-MM-dd HH:mm", "UTC") + " UTC, " + str.tostring(stampAgeH, "#.0") + " h old at observation") + "; this alert cannot see your live equity or positions): " + eligTxt + " - " + blockTxt + " | VERIFY in MT5: equity, open positions, price and spread before acting | experimental, unvalidated; a price touch is not a fill"
 if isRt and rqEv.size() > 0
@@ -456,9 +456,9 @@ if barstate.islast and showDash
         f_row(pnl, r, "WATCHING", f_headline(dState, hasFocus, dWhy), color.orange)
         r += 1
         if hasFocus
-            ru = refUp.get(dFocus)
-            rd = refDn.get(dFocus)
-            f_row(pnl, r, "LEVEL", (not na(ru) ? refUpN.get(dFocus) + " " + f_px(ru) : "") + (not na(ru) and not na(rd) ? "  |  " : "") + (not na(rd) ? refDnN.get(dFocus) + " " + f_px(rd) : "") + (na(ru) and na(rd) ? "-" : "") + " (developing)", color.gray)
+            ru = f_refu(dFocus)
+            rd = f_refd(dFocus)
+            f_row(pnl, r, "LEVEL", (not na(ru) ? f_refun(dFocus) + " " + f_px(ru) : "") + (not na(ru) and not na(rd) ? "  |  " : "") + (not na(rd) ? f_refdn(dFocus) + " " + f_px(rd) : "") + (na(ru) and na(rd) ? "-" : "") + " (developing)", color.gray)
             r += 1
         f_row(pnl, r, "NEEDS", dState == ST_WAITCONF ? "the candle must CLOSE that way (nothing is confirmed yet)" : dState == ST_WATCH ? "conditions to form; no direction yet" : "a trigger level to be crossed, then a confirmed close or level", color.orange)
         r += 1

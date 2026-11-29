@@ -227,3 +227,36 @@ def test_the_lint_enforces_the_intelligence_rules():
     assert any("history" in e or "OFF by default" in e for e in chk.lint(ok.replace("showHist   = input.bool(false", "showHist   = input.bool(true"), "indicator"))
     assert any("risk gate must be re-checked" in e for e in chk.lint(ok.replace('if blk != ""', 'if blkX != ""'), "indicator"))
     assert any("daily-loss" in e for e in chk.lint(ok + "\ntodayPL = 0.0\n", "indicator"))
+
+
+# ------------------------------------------------------------------------------------------ V4 milestone A: static checks for compiler-rule classes the offline parser cannot see
+def test_ce10132_udt_field_defaults_must_be_plain_literals_regression():
+    """The owner's real TradingView compile error: `int st = ST_MANAGE` inside `type PV` (line 815 of V3) - Pine forbids variables / calculations as UDT field defaults.
+    pynescript parses it happily (syntax only), so the project lint must catch it."""
+    ok = _ind()
+    assert chk.compiler_rule_errors(ok) == []                                                                   # the shipped source has no such field default
+    bad = ok.replace("    int st = 9  // ST_MANAGE", "    int st = ST_MANAGE", 1)
+    assert bad != ok and any("CE10132" in e and "ST_MANAGE" in e for e in chk.lint(bad, "indicator"))
+    from pynescript.ast import parse
+    parse('//@version=6\nindicator("x")\nST_MANAGE = 9\ntype PV\n    int st = ST_MANAGE\n')                      # the parser alone accepts the offending declaration: it is NOT a compile check
+    for field in ("int a = -1", "int a = 1 + 2", "float a = math.abs(1.0)", "int a = some_var", "color c = color.red"):
+        assert chk.compiler_rule_errors("type T\n    " + field + "\n"), field
+    for field in ("int a = 0", "float a = na", "bool b = false", 'string s = ""', "float f = 1.5", "int c"):
+        assert chk.compiler_rule_errors("type T\n    " + field + "\n") == [], field
+
+
+def test_static_checks_catch_builtin_arity_shadowing_negative_indices_and_table_rows():
+    assert any("str.pos() called with 3" in e for e in chk.compiler_rule_errors('x = str.pos(s, "|", 3)\n'))              # the V3 defect found by manual review
+    assert chk.compiler_rule_errors('x = str.pos(s, "|")\n') == []
+    assert any("shadows a built-in series" in e for e in chk.compiler_rule_errors("bool low = true\n"))
+    assert any("shadows a built-in series" in e for e in chk.compiler_rule_errors("f(float close) =>\n    close\n"))
+    assert any("can receive -1" in e for e in chk.compiler_rule_errors("x = CODES.get(dFocus)\n"))
+    assert chk.compiler_rule_errors("x = CODES.get(i)\n") == [] and chk.compiler_rule_errors("x = f_code(dFocus)\n") == []
+    assert any("outside table" in e for e in chk.compiler_rule_errors('var table t = table.new(position.top_right, 2, 3)\nf_row(t, 3, "a", "b", color.gray)\n'))
+    assert any("exceed the 40-call limit" in e for e in chk.compiler_rule_errors("\n".join(f"a{i} = request.security(s, tf, close, lookahead = barmerge.lookahead_off)" for i in range(41))))
+
+
+def test_every_udt_in_both_scripts_has_literal_defaults_and_no_candidate_array_uses_a_raw_index():
+    for n in ("APEX_Research_Indicator.pine", "APEX_Research_Strategy.pine"):
+        t = (ROOT / "pine" / n).read_text(encoding="utf-8")
+        assert chk.compiler_rule_errors(t) == [], n

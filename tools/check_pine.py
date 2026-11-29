@@ -8,8 +8,138 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = ("pine/APEX_Research_Indicator.pine", "pine/APEX_Research_Strategy.pine")
 
 
+
+# ====================================================================================================================
+# STATIC COMPILER-RULE CHECKS. These are HEURISTICS that catch classes of errors the offline parser cannot see (pynescript parses syntax only, with no type system).
+# They are NOT a TradingView compile and never replace one. Each rule below exists because a real TradingView compile error (or a near miss) was observed.
+# ====================================================================================================================
+LITERAL = re.compile(r'^(na|true|false|\d+(\.\d+)?|"([^"\\]|\\.)*")$')
+BUILTIN_SERIES = {"open", "high", "low", "close", "volume", "time", "bar_index", "hl2", "hlc3", "ohlc4", "hlcc4", "time_close", "timenow", "last_bar_index", "last_bar_time", "na"}
+ARITY = {"str.pos": (2, 2), "str.substring": (2, 3), "str.contains": (2, 2), "str.startswith": (2, 2), "str.endswith": (2, 2), "str.replace_all": (3, 3), "str.tostring": (1, 2),
+         "str.tonumber": (1, 1), "str.length": (1, 1), "str.format_time": (1, 3), "str.split": (2, 2), "math.abs": (1, 1), "math.floor": (1, 1), "math.sum": (2, 2),
+         "ta.atr": (1, 1), "ta.sma": (2, 2), "ta.ema": (2, 2), "ta.stdev": (2, 3), "ta.percentrank": (2, 2), "ta.change": (1, 2), "box.set_lefttop": (3, 3),
+         "box.set_rightbottom": (3, 3), "line.set_xy1": (3, 3), "line.set_xy2": (3, 3), "label.set_xy": (3, 3), "label.set_text": (2, 2), "label.set_color": (2, 2),
+         "label.set_textcolor": (2, 2), "box.set_bgcolor": (2, 2), "box.set_border_color": (2, 2), "line.set_color": (2, 2), "color.new": (2, 2), "table.clear": (1, 5),
+         "table.cell": (4, 20), "table.new": (4, 20), "request.security": (3, 8), "timeframe.in_seconds": (0, 1), "alert": (1, 2), "math.max": (2, 20), "math.min": (2, 20)}
+CAND_ARRAYS = ("CODES", "PLAIN", "refUp", "refDn", "refUpN", "refDnN", "mvs")
+SAFE_INDEX = re.compile(r"^(i|k|\d+|hasFocus \? dFocus : 0|adoptI >= 0 \? adoptI : 0)$")
+
+
+def _strip_code(line: str) -> str:
+    out, in_s, esc = [], False, False
+    for i, ch in enumerate(line):
+        if in_s:
+            out.append(ch)
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_s = False
+            continue
+        if ch == '"':
+            in_s = True
+            out.append(ch)
+        elif ch == "/" and line[i:i + 2] == "//":
+            break
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _calls(text: str):
+    """yield (line_no, name, [arg strings]) for every `name(...)` call (strings and nesting respected)."""
+    code = "\n".join(_strip_code(l) for l in text.splitlines())
+    for m in re.finditer(r"(?<![\w])((?:[a-z_]+\.)?[a-zA-Z_][\w]*)\s*\(", code):
+        i, depth, args, cur, in_s, esc = m.end(), 1, [], [], False, False
+        while i < len(code) and depth:
+            ch = code[i]
+            if in_s:
+                cur.append(ch)
+                esc = (not esc and ch == "\\")
+                if ch == '"' and not esc:
+                    in_s = False
+            else:
+                if ch == '"':
+                    in_s = True
+                    cur.append(ch)
+                elif ch in "([":
+                    depth += 1
+                    cur.append(ch)
+                elif ch in ")]":
+                    depth -= 1
+                    if depth:
+                        cur.append(ch)
+                elif ch == "," and depth == 1:
+                    args.append("".join(cur).strip())
+                    cur = []
+                else:
+                    cur.append(ch)
+            i += 1
+        last = "".join(cur).strip()
+        if last or args:
+            args.append(last)
+        yield code.count("\n", 0, m.start()) + 1, m.group(1), args
+
+
+def compiler_rule_errors(text: str) -> list[str]:
+    errs, lines = [], text.splitlines()
+    # 1) CE10132 class: a UDT field default must be a plain literal (never a variable, function call or calculation - not even a negative number or a constant name)
+    in_type = False
+    for i, l in enumerate(lines, 1):
+        code = _strip_code(l)
+        if re.match(r"^type\s+\w+", code):
+            in_type = True
+            continue
+        if in_type:
+            if code.strip() == "" or not code.startswith((" ", "\t")):
+                in_type = bool(code.strip() == "")
+                continue
+            m = re.match(r"^\s+(?:(?:array|matrix|map)<[^>]+>|\w+)\s+\w+\s*(?:=\s*(.*))?$", code)
+            if m and m.group(1) is not None and not LITERAL.match(m.group(1).strip()):
+                errs.append(f"line {i}: UDT field default must be a plain literal (na / true / false / number / string), found `{m.group(1).strip()}` (TradingView CE10132)")
+    # 2) built-in call arity (e.g. str.pos has no start-offset argument)
+    for ln, name, args in _calls(text):
+        if name in ARITY:
+            lo, hi = ARITY[name]
+            if not lo <= len(args) <= hi:
+                errs.append(f"line {ln}: {name}() called with {len(args)} argument(s); expected {lo}-{hi}")
+    # 3) a user variable / parameter / loop variable must not shadow a built-in series
+    for i, l in enumerate(lines, 1):
+        code = _strip_code(l)
+        m = re.match(r"^\s*(?:var\s+|varip\s+)?(?:(?:int|float|bool|string|color|line|label|box|table)\s+)?(\w+)\s*:?=(?!=)", code)
+        names = [m.group(1)] if m else []
+        names += re.findall(r"\bfor\s+(\w+)\s*=", code)
+        fm = re.match(r"^\s*\w+\(([^)]*)\)\s*=>", code)
+        if fm:
+            names += [a.strip().split(" ")[-1] for a in fm.group(1).split(",") if a.strip()]
+        tm = re.match(r"^\s*\[([^\]]+)\]\s*=", code)
+        if tm:
+            names += [a.strip() for a in tm.group(1).split(",")]
+        for n in names:
+            if n in BUILTIN_SERIES - {"na"}:
+                errs.append(f"line {i}: `{n}` shadows a built-in series")
+    # 4) candidate-indexed arrays must never be read with a possibly-negative index (Pine v6 reads negative indices from the END of the array: CODES.get(-1) would be 'H')
+    for i, l in enumerate(lines, 1):
+        code = _strip_code(l)
+        for m in re.finditer(r"\b(%s)\.get\(([^()]*(?:\([^()]*\))?[^()]*)\)" % "|".join(CAND_ARRAYS), code):
+            if not SAFE_INDEX.match(m.group(2).strip()) and not code.lstrip().startswith(("f_code", "f_plain", "f_refu", "f_refd", "f_refun", "f_refdn", "f_mv")):
+                errs.append(f"line {i}: {m.group(1)}.get({m.group(2).strip()}) can receive -1 (negative indices wrap in Pine v6): use the guarded accessor")
+    # 5) request / drawing / table limits (TradingView Essential: 40 request.* calls per script)
+    n_req = len(re.findall(r"request\.security\(", "\n".join(_strip_code(l) for l in lines)))
+    if n_req > 40:
+        errs.append(f"{n_req} request.security calls exceed the 40-call limit")
+    tables = {m.group(1): int(m.group(2)) for m in re.finditer(r"(\w+)\s*=\s*table\.new\(\s*[\w.]+\s*,\s*(\d+)\s*,\s*(\d+)", text) for _ in [0] if m} if False else {}
+    for m in re.finditer(r"(?:var\s+table\s+)?(\w+)\s*=\s*table\.new\(\s*[\w.]+\s*,\s*\d+\s*,\s*(\d+)", text):
+        tables[m.group(1)] = int(m.group(2))
+    for ln, name, args in _calls(text):
+        if name in ("f_row", "f_rowS") and len(args) >= 2 and args[0] in tables and args[1].isdigit() and int(args[1]) >= tables[args[0]]:
+            errs.append(f"line {ln}: row {args[1]} is outside table {args[0]} ({tables[args[0]]} rows)")
+    return errs
+
+
 def lint(text: str, kind: str) -> list[str]:
-    errs = []
+    errs = compiler_rule_errors(text)
     lines = text.splitlines()
     if not lines or lines[0].strip() != "//@version=6":
         errs.append("first line must be //@version=6")
@@ -75,7 +205,7 @@ def lint(text: str, kind: str) -> list[str]:
                           ("staleIn", "stale-input block missing"), ("futureIn", "future-timestamp check missing"), ("beforeReset", "daily-reset check missing"),
                           ('input.string("SIMPLE", "Display mode", options=["SIMPLE", "STANDARD", "RESEARCH"]', "SIMPLE/STANDARD/RESEARCH modes (SIMPLE default) missing"),
                           ("showHist   = input.bool(false", "historical markers must be OFF by default"), ('"ENTRY "', "entry lines must be named"), ('"STOP "', "stop lines must be named"),
-                          ('"TARGET "', "target lines must be named"), ('"INVALIDATION "', "invalidation line must be named"), ("refUpN.get(dFocus)", "reference levels must be named"),
+                          ('"TARGET "', "target lines must be named"), ('"INVALIDATION "', "invalidation line must be named"), ("f_refun(dFocus)", "reference levels must be named"),
                           ("DISP.get(", "plain-language state names missing"), ("specsVerified", "verified-specs size rule missing"), ("ctxBlocked", "risk gate not wired into the machine"),
                           ("if blk != \"\"", "risk gate must be re-checked at the pending trigger"), ("tfOk15", "timeframe guard missing"), ("dailyFloorLvl", "daily-floor equity formula missing")):
             if need not in t:
@@ -117,7 +247,8 @@ def main():
             print(f, "PARSE FAILED:", str(e)[:300]); bad += 1; continue
         for e in lint(text, "indicator" if "Indicator" in f else "strategy"):
             print("  LINT:", e); bad += 1
-    print("NOT a TradingView compile: paste into the Pine Editor to confirm compilation." if not bad else f"{bad} problem(s)")
+    print("Levels run here: (1) offline SYNTAX parse (pynescript, no type system) + (2) static lint / compiler-rule heuristics. Neither is a TradingView compile: paste the script "
+          "into the Pine Editor to confirm compilation (see docs/PINE_VERIFICATION_LEVELS.md)." if not bad else f"{bad} problem(s)")
     return 1 if bad else 0
 
 
