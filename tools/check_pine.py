@@ -161,8 +161,159 @@ def compiler_rule_errors(text: str) -> list[str]:
     return errs
 
 
+# ---------------------------------------------------------------------------------------------------- scope and undefined-name analysis (V4.1)
+KEYWORDS = {"if", "else", "for", "to", "by", "while", "switch", "and", "or", "not", "true", "false", "na", "var", "varip", "type", "int", "float", "bool", "string", "color", "line", "label", "box",
+            "table", "array", "matrix", "map", "in", "import", "export", "method", "enum", "continue", "break", "series", "simple", "const", "input"}
+
+
+def _indent(l: str) -> int:
+    return len(l) - len(l.lstrip(" "))
+
+
+def scope_errors(text: str) -> list[str]:
+    """Pine scoping: a variable declared inside an if / for / function block is local to that block. A reference outside it is a compile error (V4: `pfDec` declared inside one `if`, used in another).
+    Heuristic line-based analyser: tracks declarations (`name = ...`, tuples, loop variables, function parameters) per indentation block and flags a reference to a name that is declared ONLY locally and is not
+    visible at the reference. Names that also exist globally (or as functions / types / parameters in scope) are never flagged, so it only reports genuine out-of-scope uses."""
+    lines = [_mask(_strip_code(l)) for l in text.splitlines()]
+    glob: set[str] = set()
+    local_names: set[str] = set()
+    fn_names: set[str] = set()
+    in_type = False
+    decl_re = re.compile(r"^(?:var\s+|varip\s+)?(?:(?:int|float|bool|string|color|line|label|box|table|array<\w+>|matrix<\w+>|map<[^>]+>|[A-Z]\w*)\s+)?([A-Za-z_]\w*)\s*=(?!=)")
+    for l in lines:                                              # pass 1: collect global names and the set of names declared locally
+        if not l.strip():
+            continue
+        if re.match(r"^type\s+\w+", l):
+            in_type = True
+            glob.add(re.match(r"^type\s+(\w+)", l).group(1))
+            continue
+        if in_type:
+            if _indent(l) > 0:
+                continue
+            in_type = False
+        ind = _indent(l)
+        body = l.strip()
+        fm = re.match(r"^([A-Za-z_]\w*)\(.*\)\s*=>", body)
+        if ind == 0 and fm:
+            fn_names.add(fm.group(1))
+            glob.add(fm.group(1))
+            continue
+        tm = re.match(r"^\[([\w,\s]+)\]\s*=", body)
+        names = [x.strip() for x in tm.group(1).split(",")] if tm else ([decl_re.match(body).group(1)] if decl_re.match(body) else [])
+        for n in names:
+            (glob if ind == 0 else local_names).add(n)
+    reuse: set[str] = set()                                      # parameters / loop variables: the same name legitimately exists in many blocks
+    for l in lines:
+        b = l.strip()
+        fm0 = re.match(r"^[A-Za-z_]\w*\(([^)]*)\)\s*=>", b)
+        if fm0:
+            reuse |= {a.strip().split(" ")[-1].split("=")[0].strip() for a in fm0.group(1).split(",") if a.strip()}
+        fv = re.match(r"^for\s+(\w+)\s*(?:=|in\b)", b)
+        if fv:
+            reuse.add(fv.group(1))
+    candidates = local_names - glob - reuse
+    errs: list[str] = []
+    stack: list[tuple[int, set]] = []                            # (header indent, names visible from that block)
+    in_type = False
+    for i, l in enumerate(lines, 1):
+        if not l.strip():
+            continue
+        if re.match(r"^type\s+\w+", l):
+            in_type = True
+            continue
+        if in_type:
+            if _indent(l) > 0:
+                continue
+            in_type = False
+        ind = _indent(l)
+        while stack and stack[-1][0] >= ind:
+            stack.pop()
+        body = l.strip()
+        visible = set().union(*(names for _, names in stack)) if stack else set()
+        # references (before this line's own declarations take effect)
+        masked = re.sub(r"\b\w+\s*=(?!=)(?=[^()]*\))", " ", body) if "(" in body else body        # named call arguments
+        decl_names: list[str] = []
+        tm = re.match(r"^\[([\w,\s]+)\]\s*=", body)
+        dm = decl_re.match(body)
+        if tm:
+            decl_names = [x.strip() for x in tm.group(1).split(",")]
+            rhs = body[tm.end():]
+        elif dm:
+            decl_names = [dm.group(1)]
+            rhs = body[dm.end():]
+        else:
+            rhs = masked
+        for m in re.finditer(r"(?<![\w.])([A-Za-z_]\w*)\b", rhs if (tm or dm) else masked):
+            n = m.group(1)
+            if n in candidates and n not in visible and n not in decl_names and n not in KEYWORDS:
+                # a loop variable / parameter of THIS header line is visible in its own block only
+                errs.append(f"line {i}: `{n}` is declared only inside another block and is out of scope here (Pine scopes are block-local)")
+        # declarations, loop variables and parameters open / extend scopes
+        fm = re.match(r"^([A-Za-z_]\w*)\(([^)]*)\)\s*=>", body)
+        forv = re.match(r"^for\s+(\w+)\s*=", body) or re.match(r"^for\s+(\w+)\s+in\b", body)
+        header = body.endswith("=>") or fm is not None or re.match(r"^(if|else|for|while|switch)\b", body) is not None
+        if header:
+            names = set()
+            if fm:
+                names |= {a.strip().split(" ")[-1] for a in fm.group(2).split(",") if a.strip()}
+            if forv:
+                names.add(forv.group(1))
+            if forv and "=" in body and re.search(r"\bin\s+\w+", body):
+                pass
+            stack.append((ind, names))
+        elif decl_names:
+            if stack:
+                stack[-1][1].update(decl_names)
+    return errs
+
+
+PINE_BUILTIN_NAMES = frozenset("""indicator strategy timeframe ta math close open high low volume hl2 hlc3 ohlc4 request barmerge syminfo time barstate str format hour minute second year month
+dayofmonth dayofweek bar_index timenow timestamp chart plotshape plot shape location alert position color array map matrix input table label line box log display size text extend
+xloc yloc font text_align alert_freq na true false nz math session strategy_ ticker""".split())
+
+
+def undefined_identifiers(text: str) -> list[str]:
+    """V4.1: plain identifiers that are neither declared anywhere in the file (variable, parameter, loop variable, function, type, tuple member) nor on the frozen built-in list.
+    A typo or a forgotten declaration shows up here (a TradingView compile error that offline parsing cannot see). Heuristic: file-wide, not block-aware (scope_errors covers blocks)."""
+    lines = [_mask(_strip_code(l)) for l in text.splitlines()]
+    declared: set[str] = set()
+    in_type = False
+    for l in lines:
+        b = l.strip()
+        if re.match(r"^type\s+\w+", b):
+            in_type = True
+            declared.add(re.match(r"^type\s+(\w+)", b).group(1))
+            continue
+        if in_type and _indent(l) > 0 and l.strip():
+            mm = re.match(r"^(?:\w+(?:<[^>]+>)?\s+)?(\w+)", b)
+            if mm:
+                declared.add(mm.group(1))
+            continue
+        in_type = False
+        for mm in re.finditer(r"(?:^|[\s,\[(])([A-Za-z_]\w*)\s*(?::=|=(?!=))", b):
+            declared.add(mm.group(1))
+        fm = re.match(r"^(?:method\s+)?([A-Za-z_]\w*)\(([^)]*)\)\s*=>", b)
+        if fm:
+            declared.add(fm.group(1))
+            declared |= {a.strip().split(" ")[-1].split("=")[0].strip() for a in fm.group(2).split(",") if a.strip()}
+        tm = re.match(r"^\[([\w,\s]+)\]\s*=", b)
+        if tm:
+            declared |= {x.strip() for x in tm.group(1).split(",")}
+        fv = re.match(r"^for\s+(\w+)", b)
+        if fv:
+            declared.add(fv.group(1))
+    out: dict[str, int] = {}
+    for i, l in enumerate(lines, 1):
+        for mm in re.finditer(r"(?<![\w.])([A-Za-z_]\w*)\b(?!\s*=(?!=))", l):
+            n = mm.group(1)
+            if n.strip("_") == "" or n in declared or n in KEYWORDS or n in PINE_BUILTIN_NAMES:
+                continue
+            out.setdefault(n, i)
+    return [f"line {ln}: `{n}` is not declared anywhere and is not a known built-in" for n, ln in sorted(out.items(), key=lambda x: x[1])]
+
+
 def lint(text: str, kind: str) -> list[str]:
-    errs = compiler_rule_errors(text)
+    errs = compiler_rule_errors(text) + scope_errors(text) + undefined_identifiers(text)
     lines = text.splitlines()
     if not lines or lines[0].strip() != "//@version=6":
         errs.append("first line must be //@version=6")

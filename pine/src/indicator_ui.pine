@@ -567,6 +567,7 @@ if barstate.islast and showDash
     table.clear(perfT, 0, 0, 0, 7)
     table.clear(resT, 0, 0, 1, 16)
     [pfN, pfW, pfL, pfGp, pfGl, pfCost, pfDd, pfBw, pfBl, pfSumR] = f_perf(perfLed, perfFrom)
+    pfDec = pfW + pfL                                                                 // declared at the COMMON scope: used by the strip and by the panel (V4.1: compile error fix)
     int r = 0
     f_put(pnl, r, "APEX  ·  EXPERIMENTAL" + (isSimple ? "" : "  ·  " + roleTxt), subCol, panelBg, pSizeS)
     r += 1
@@ -651,7 +652,6 @@ if barstate.islast and showDash
         r += 1
     // compact performance strip (optional in SIMPLE; always in STANDARD / RESEARCH)
     if perfStrip or not isSimple
-        pfDec = pfW + pfL
         stripTxt = isActCat ? "ACTUAL: nothing recorded in Pine (use tools/ledger_cli.py)" : "WIN RATE " + (pfDec > 0 ? str.tostring(100.0 * pfW / pfDec, "#") + "%" : "n/a") + "  |  W/L " + str.tostring(pfW) + "/" + str.tostring(pfL) + "  |  NET " + f_money(pfGp + pfGl)
         f_put(pnl, r, stripTxt, txtCol, panelBg, pSize)
         r += 1

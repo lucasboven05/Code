@@ -319,3 +319,27 @@ def test_v4_sizing_uses_the_current_price_freezes_the_plan_and_never_assumes_nas
     assert "[fok, flots, floss, fwhy] = f_plan(close, vStop)" in t and "a_plLots := fok ? flots : na" in t                           # frozen at the entry event
     assert "math.floor((lotMax > 0.0 ? math.min(raw, lotMax) : raw) / lotStep) * lotStep" in t                                         # round DOWN after the maximum-volume cap
     assert "profit at target" in t and "% of the typed balance" in t and "loss at stop" in t and "gaps and slippage can exceed it" in t
+
+
+def test_scope_rule_catches_variable_used_outside_its_block():
+    """V4.1 regression: `pfDec` was declared inside one `if` block and used in another (a TradingView compile error that offline tests missed)."""
+    bad = "x = 1\nif x > 0\n    pfDec = 2\nif x > 0\n    y = pfDec + 1\n"
+    assert any("pfDec" in e for e in chk.scope_errors(bad))
+    good = "x = 1\npfDec = 2\nif x > 0\n    y = pfDec + 1\nif x > 0\n    z = pfDec + 1\n"
+    assert chk.scope_errors(good) == []
+    nested = "x = 1\nif x > 0\n    a = 2\n    if a > 1\n        b = a + 1\n"
+    assert chk.scope_errors(nested) == []                                           # an inner block sees the outer block's names
+    sibling = "x = 1\nif x > 0\n    a = 2\nelse\n    b = a\n"
+    assert any("`a`" in e for e in chk.scope_errors(sibling))                       # else is a different block
+
+
+def test_shipped_scripts_have_no_scope_errors():
+    for f in ("APEX_Research_Indicator.pine", "APEX_Research_Strategy.pine"):
+        assert chk.scope_errors((ROOT / "pine" / f).read_text(encoding="utf-8")) == [], f
+
+
+def test_undefined_identifier_lint_catches_a_typo_and_the_shipped_scripts_are_clean():
+    assert any("`zzz`" in e for e in chk.undefined_identifiers("x = 1\ny = zzz + x\n"))
+    assert chk.undefined_identifiers("x = 1\ny = x + 1\n") == []
+    for f in ("APEX_Research_Indicator.pine", "APEX_Research_Strategy.pine"):
+        assert chk.undefined_identifiers((ROOT / "pine" / f).read_text(encoding="utf-8")) == [], f
