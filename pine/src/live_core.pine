@@ -29,6 +29,16 @@ leverageIn  = input.float(0.0, "Leverage for this symbol (0 = research default: 
 spreadIn    = input.float(0.0, "Estimated spread in price units (0 = conservative default for the symbol)", minval=0.0, group=G_UI)
 slipIn      = input.float(-1.0, "Conservative slippage in price units (-1 = default for the symbol)", group=G_UI)
 commIn      = input.float(-1.0, "Commission in USD per lot round turn (-1 = default: 5 for XAUUSD/EURUSD, 0 for Nasdaq)", group=G_UI)
+G_PF = "14 Performance ledger (SIMULATED selected trades - EXPERIMENTAL, NOT VALIDATED)"
+perfStrip  = input.bool(true, "SIMPLE mode: show the compact performance strip (WIN RATE | W/L | NET P/L)", group=G_PF)
+perfPanel  = input.bool(false, "Show the detailed PERFORMANCE panel (always in RESEARCH mode)", group=G_PF)
+perfCat    = input.string("HISTORICAL SIMULATION", "Category (never mixed)", options=["HISTORICAL SIMULATION", "FORWARD PAPER (since this script started)", "ACTUAL (recorded by you: not available inside Pine)"], group=G_PF, tooltip="HISTORICAL SIMULATION: reconstructed from the chart's candles with documented conservative assumptions. FORWARD PAPER: only events this script actually observed live since it started (lost on a script reload; copy the alert journal lines to keep them: tools/ledger_cli.py). ACTUAL: only trades YOU record or import from genuine broker records - the indicator cannot know your MT5 results.")
+perfPeriod = input.string("All available", "Period", options=["Today", "Last 7 days", "Last 30 days", "Last 90 days", "All available", "Custom start"], group=G_PF)
+perfStart  = input.time(0, "Custom start (used when Period = Custom start)", group=G_PF)
+simMode    = input.string("Fixed % risk of the simulated balance", "Simulation sizing", options=["Fixed lots", "Fixed % risk of the simulated balance"], group=G_PF)
+simLots    = input.float(0.10, "Fixed lots (mode A)", minval=0.0, step=0.01, group=G_PF)
+simRiskPct = input.float(0.25, "Risk % of the SIMULATED balance at each entry (mode B)", minval=0.01, maxval=5.0, step=0.05, group=G_PF)
+simBal0    = input.float(10000.0, "Initial SIMULATED balance (separate from the balance you type above)", minval=1.0, group=G_PF)
 G_LV = "12 Live monitor / state machine (research defaults, not tuned)"
 tolAtr     = input.float(0.25, "Permitted adverse entry deviation (x ATR AT ARMING, then frozen)", minval=0.0, step=0.05, group=G_LV)
 execWin    = input.int(2, "Maximum signal age in bars (availability is ALSO re-checked on every tick)", minval=2, group=G_LV)
@@ -68,6 +78,15 @@ eligTxt = isUnverified ? "UNVERIFIED" : gateBlocked ? "BLOCKED" : "ELIGIBLE"
 hardBlocked = gateBlocked and not isUnverified
 ctxBlocked = barstate.isrealtime and hardBlocked ? blockTxt : ""
 ctxUnverified = barstate.isrealtime and isUnverified ? blockTxt : ""
+
+// ---------------------------------------------------------------- market availability (reference: src/live/session.py). Pine only runs when data arrives: it cannot count time during a silent feed,
+// so 'stale' is noticed on the next update and no timer-driven behaviour is promised. The weekly closure is an ASSUMED FX/metal-CFD schedule (Fri 17:00 -> Sun 17:00 New York): UNVERIFIED for FXCM / IG.
+nowNyDow = dayofweek(timenow, "America/New_York")
+schedClosed = nowNyDow == dayofweek.saturday or (nowNyDow == dayofweek.friday and nowNyMin >= 1020) or (nowNyDow == dayofweek.sunday and nowNyMin < 1020)
+lastBarAgeMs = timenow - (time + timeframe.in_seconds() * 1000)
+staleFeed = not schedClosed and lastBarAgeMs > math.max(3 * timeframe.in_seconds() * 1000, 180000)
+// 0 live, 1 market closed, 2 data stale, 3 timeframe / chart type unsupported
+mktState = not (chart.is_standard and (tfOk15 or tfOk5)) ? 3 : schedClosed ? 1 : staleFeed ? 2 : 0
 
 // ---------------------------------------------------------------- costs and planned size (verified specifications only; costs enter the stop-out loss)
 isXau = str.contains(syminfo.ticker, "XAU")
@@ -109,6 +128,22 @@ f_plan(float entry, float stp) =>
     [ok, lt, loss, why]
 f_profitAtTarget(float entry, float tgt, float lt) =>
     lt * cs * math.abs(tgt - entry) - (lt * (spreadEst + slipEst) * cs + lt * commUsd)
+// SIMULATION sizing (the performance ledger): independent of the account gate and of the balance you type; verified-spec rules still apply to the contract (never an assumed Nasdaq contract)
+f_simPlan(float entry, float stp, float bal) =>
+    float dist = math.abs(entry - stp)
+    bool ok = false
+    float lt = na
+    float r0 = na
+    bool nasUnknown = not (isXau or isEurS) and contractIn <= 0.0
+    if acctCcy == "USD" and not nasUnknown and dist > 0.0 and bal > 0.0
+        perLot = (dist + spreadEst + slipEst) * cs + commUsd
+        float want = simMode == "Fixed lots" ? simLots : simRiskPct / 100.0 * bal / perLot
+        n1 = math.floor((lotMax > 0.0 ? math.min(want, lotMax) : want) / lotStep) * lotStep
+        if n1 >= lotMin and (simMode == "Fixed lots" or n1 * cs * entry / leverageEff <= 0.8 * bal)
+            ok := true
+            lt := n1
+            r0 := n1 * perLot
+    [ok, lt, r0]
 f_legOk(bool arm, float px, float stp) =>
     [pok, pl, pls, pw] = f_plan(px, stp)
     arm and (not (barstate.isrealtime and specsVerified) or pok)
@@ -187,7 +222,7 @@ ST_CANCEL = 13
 ST_NOTRADE = 14
 var array<string> ST_NAMES = array.from("SCANNING", "WATCHING", "PREPARE TO BUY", "PREPARE TO SELL", "WAIT FOR CONFIRMATION", "WAIT FOR ENTRY", "BUY NOW", "SELL NOW", "ENTRY MISSED", "MANAGE TRADE", "EXIT SIGNAL", "TARGET REACHED", "STOP REACHED", "CANCEL SETUP", "NO TRADE")
 // plain-language names used on the chart and in the panel (ST_NAMES stays canonical for the journal line and the Python reference)
-var array<string> DISP = array.from("SCANNING", "WATCHING", "PREPARE LONG", "PREPARE SHORT", "WAIT FOR CLOSE", "WAIT FOR ENTRY", "LONG TRIGGERED", "SHORT TRIGGERED", "ENTRY MISSED", "MONITORING TRADE", "EXIT SIGNAL", "TARGET HIT", "STOP HIT", "CANCELLED", "NO TRADE")
+var array<string> DISP = array.from("SCANNING", "WATCHING", "PREPARE LONG", "PREPARE SHORT", "WAIT FOR CLOSE", "WAIT FOR ENTRY", "LONG TRIGGERED", "SHORT TRIGGERED", "ENTRY MISSED", "MONITORING TRADE", "EXIT SIGNAL", "TARGET HIT", "STOP HIT", "CANCELLED", "NO TRADE", "MARKET CLOSED", "DATA STALE", "TIMEFRAME UNSUPPORTED")
 var array<string> CODES = array.from("A", "B", "C", "D", "E2", "H")
 var array<string> PLAIN = array.from("imbalance-zone pullback", "liquidity-sweep reversal", "volatility-squeeze breakout", "opening-range breakout", "mean-reversion stretch", "inside-bar breakout")
 POSITION_OPEN = "a trade is already being monitored (no pyramiding)"
@@ -210,6 +245,10 @@ varip int t_hold = 0
 varip float t_ref = na
 varip float t_entry = na
 varip int t_entryIdx = 0
+varip string pfF = "|"             // FORWARD PAPER ledger: trades this script actually observed since it started (lost on a reload)
+varip string pfLastUidF = ""
+varip float simBalF = 0.0
+varip int pfSkipF = 0
 varip float t_lo = 1e18
 varip float t_hi = -1e18
 varip string t_first = ""
@@ -218,6 +257,10 @@ varip bool t_amb = false
 
 // committed copies of the position module state, readable BEFORE the position runs (the candidates need them): rolled back every tick like any `var`
 var string posUidC = ""
+var string pfH = "|"                 // HISTORICAL SIMULATION ledger (deterministic: recomputed from the chart's candles on every load)
+var string pfLastUidH = ""
+var float simBalH = na
+var int pfSkipH = 0
 var int posCandC = -1
 var bool posOpenC = false
 var bool posAnyC = false
@@ -227,6 +270,7 @@ type MV
     int prevSt = 0
     int sid = 0
     string uid = ""
+    string brief = ""
     int ep = 0
     int ept = 0
     bool avail = false
@@ -286,6 +330,9 @@ type PV
     bool obs = false
     float lots = na
     float risk = na
+    float exitPx = na
+    float simLots = na
+    float simRisk = na
 
 f_netRR(float entry, float stp, float tgt, int d, float cost) =>
     risk = (entry - stp) * d + cost
@@ -328,10 +375,11 @@ f_avail(int d, float stp, float tgt, float ref, float tol, int trig, float lo, f
     [ok, perm, why]
 
 // ---------------------------------------------------------------- candidate machine (opportunity life only; reference: src/live/state_machine.py)
-f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int pExpiry, int pHold, bool pOkL, float pPxL, float pStL, float pTgL, bool pOkS, float pPxS, float pStS, float pTgS, float pFarL, float pFarS, float pZt, float pZb, string pZk, bool pIsA, string pBlocked, string pUnverified, float pCost, string pIdent, string pHandedUid, bool pPosOpen, string pTrkUid, float pObsLo, float pObsHi, int pObsDir, bool pObserved) =>
+f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int pExpiry, int pHold, bool pOkL, float pPxL, float pStL, float pTgL, bool pOkS, float pPxS, float pStS, float pTgS, float pFarL, float pFarS, float pZt, float pZb, string pZk, bool pIsA, string pBlocked, string pUnverified, float pCost, string pIdent, string pBrief, string pHandedUid, bool pPosOpen, string pTrkUid, float pObsLo, float pObsHi, int pObsDir, bool pObserved) =>
     var int q_st = 0
     var int q_sid = 0
     var string q_uid = ""
+    var string q_brief = ""
     var int q_ept = 0
     var bool q_approved = false
     var int q_term = -1000000
@@ -473,6 +521,7 @@ f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int p
             q_enIdx := -1
             q_lo := 1e18
             q_hi := -1e18
+            q_brief := pBrief                                                  // the ORIGINAL reasoning, stored at arming (never rebuilt from later candles)
             q_uid := pIdent + "@" + str.tostring(time) + "@" + (legL and legS ? "X" : legL ? "L" : "S")
             q_dir := 0
             q_trig := -1
@@ -557,6 +606,7 @@ f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int p
     r.prevSt := prevSt
     r.sid := q_sid
     r.uid := q_uid
+    r.brief := q_brief
     r.ep := q_ep
     r.ept := q_ept
     r.avail := q_avail
@@ -597,7 +647,7 @@ f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int p
     r
 
 // ---------------------------------------------------------------- position module: ONE simulated position, only for a setup that was PRESENTED (reference: src/live/position.py)
-f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, int pEntryIdx, int pTrig, float pStop, float pTgt, int pHold, float pLo, float pHi, bool pObs, float pLots, float pRisk, bool pConf, string pExit, string pExitD, bool pFirstRt, string pTrkUid, string pTFirst, bool pTAmb) =>
+f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, int pEntryIdx, int pTrig, float pStop, float pTgt, int pHold, float pLo, float pHi, bool pObs, float pLots, float pRisk, bool pConf, string pExit, string pExitD, bool pFirstRt, string pTrkUid, string pTFirst, bool pTAmb, float pSimLots, float pSimRisk) =>
     var bool o_on = false
     var int o_cand = -1
     var string o_uid = ""
@@ -618,6 +668,9 @@ f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, in
     var bool o_obs = false
     var float o_lots = na
     var float o_risk = na
+    var float o_exitPx = na
+    var float o_simLots = na
+    var float o_simRisk = na
     idx = bar_index
     if pFirstRt and o_on and not o_obs
         o_on := false                                                          // a review-only (history) position is never carried into the live view
@@ -638,6 +691,9 @@ f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, in
         o_obs := pObs
         o_lots := pLots
         o_risk := pRisk
+        o_exitPx := na
+        o_simLots := pSimLots                                                  // the SIMULATION size is frozen at entry (never recalculated from a later balance)
+        o_simRisk := pSimRisk
         o_amb := false
         o_st := ST_MANAGE
         o_term := -1000000
@@ -652,18 +708,22 @@ f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, in
                 o_st := ST_STOP
                 o_term := idx
                 o_amb := pTAmb
+                o_exitPx := o_stop
                 o_why := pTAmb ? "stop touched (target also touched in the same candle after the entry: stop assumed first)" : "stop touched"
             else if pTFirst == "target"
                 o_st := ST_TARGET
                 o_term := idx
+                o_exitPx := o_tgt
                 o_why := "target touched"
             else if pConf and o_hold > 0 and idx - o_entryIdx >= o_hold
                 o_st := ST_EXIT
                 o_term := idx
+                o_exitPx := close
                 o_why := "time exit"
             else if pConf and (o_cand == 3 ? pExitD : pExit) != ""
                 o_st := ST_EXIT
                 o_term := idx
+                o_exitPx := close
                 o_why := o_cand == 3 ? pExitD : pExit
         else if idx == o_trig and o_kind != "MKT"
             o_tbl := math.min(o_tbl, low)
@@ -671,6 +731,7 @@ f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, in
         else if idx == o_trig + 1 and o_kind != "MKT" and (o_dir > 0 ? o_tbl <= o_stop : o_tbh >= o_stop)
             o_st := ST_STOP
             o_term := o_trig
+            o_exitPx := o_stop
             o_why := "stop touched in the trigger candle (conservative)"
         else
             stopHit = o_dir > 0 ? low <= o_stop : high >= o_stop
@@ -679,18 +740,22 @@ f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, in
                 o_st := ST_STOP
                 o_term := idx
                 o_amb := tgtHit
+                o_exitPx := idx > o_entryIdx ? (o_dir > 0 ? math.min(o_stop, open) : math.max(o_stop, open)) : o_stop      // a candle that OPENS beyond the stop fills at the open
                 o_why := tgtHit ? "stop touched (target also touched in the same candle: stop assumed first)" : "stop touched"
             else if tgtHit
                 o_st := ST_TARGET
                 o_term := idx
+                o_exitPx := o_tgt
                 o_why := "target touched"
             else if pConf and o_hold > 0 and idx - o_entryIdx >= o_hold
                 o_st := ST_EXIT
                 o_term := idx
+                o_exitPx := close
                 o_why := "time exit"
             else if pConf and (o_cand == 3 ? pExitD : pExit) != ""
                 o_st := ST_EXIT
                 o_term := idx
+                o_exitPx := close
                 o_why := o_cand == 3 ? pExitD : pExit
     PV v = PV.new()
     v.on := o_on
@@ -713,6 +778,9 @@ f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, in
     v.obs := o_obs
     v.lots := o_lots
     v.risk := o_risk
+    v.exitPx := o_exitPx
+    v.simLots := o_simLots
+    v.simRisk := o_simRisk
     v
 
 // predefined clock exits (research rules): end-of-day flat for every candidate, opening-range window end for D
@@ -740,12 +808,12 @@ handedUid = posAnyC ? posUidC : (tentOn ? t_uid : "")
 posOpenT = posOpenC or (tentOn and t_first == "")
 f_ident(string code) =>
     syminfo.tickerid + "@" + code + "@" + str.tostring(tfMin, "#") + "m"
-MV mA = f_mach(confirmed, lw_A, lp_A, ln_A, sA.armL or sA.armS, sA.kind, sA.expiry, sA.hold, f_legOk(sA.armL, sA.pxL, sA.stopL), sA.pxL, sA.stopL, sA.tgtL, f_legOk(sA.armS, sA.pxS, sA.stopS), sA.pxS, sA.stopS, sA.tgtS, sA.armL ? sA.zBot : float(na), sA.armS ? sA.zTop : float(na), sA.zTop, sA.zBot, sA.zKind, true, ctxBlocked, ctxUnverified, estCost, f_ident("A"), handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
-MV mB = f_mach(confirmed, lw_B, lp_B, ln_B, sB.armL or sB.armS, sB.kind, sB.expiry, sB.hold, f_legOk(sB.armL, sB.pxL, sB.stopL), sB.pxL, sB.stopL, sB.tgtL, f_legOk(sB.armS, sB.pxS, sB.stopS), sB.pxS, sB.stopS, sB.tgtS, float(na), float(na), sB.zTop, sB.zBot, sB.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("B"), handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
-MV mC = f_mach(confirmed, lw_C, lp_C, ln_C, sC.armL or sC.armS, sC.kind, sC.expiry, sC.hold, f_legOk(sC.armL, sC.pxL, sC.stopL), sC.pxL, sC.stopL, sC.tgtL, f_legOk(sC.armS, sC.pxS, sC.stopS), sC.pxS, sC.stopS, sC.tgtS, float(na), float(na), sC.zTop, sC.zBot, sC.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("C"), handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
-MV mD = f_mach(confirmed, lw_D, lp_D, ln_D, sD.armL or sD.armS, sD.kind, sD.expiry, sD.hold, f_legOk(sD.armL, sD.pxL, sD.stopL), sD.pxL, sD.stopL, sD.tgtL, f_legOk(sD.armS, sD.pxS, sD.stopS), sD.pxS, sD.stopS, sD.tgtS, float(na), float(na), sD.zTop, sD.zBot, sD.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("D"), handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
-MV mE = f_mach(confirmed, lw_E, lp_E, ln_E, sE.armL or sE.armS, sE.kind, sE.expiry, sE.hold, f_legOk(sE.armL, sE.pxL, sE.stopL), sE.pxL, sE.stopL, sE.tgtL, f_legOk(sE.armS, sE.pxS, sE.stopS), sE.pxS, sE.stopS, sE.tgtS, float(na), float(na), sE.zTop, sE.zBot, sE.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("E2"), handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
-MV mH = f_mach(confirmed, lw_H, lp_H, ln_H, sH.armL or sH.armS, sH.kind, sH.expiry, sH.hold, f_legOk(sH.armL, sH.pxL, sH.stopL), sH.pxL, sH.stopL, sH.tgtL, f_legOk(sH.armS, sH.pxS, sH.stopS), sH.pxS, sH.stopS, sH.tgtS, float(na), float(na), sH.zTop, sH.zBot, sH.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("H"), handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
+MV mA = f_mach(confirmed, lw_A, lp_A, ln_A, sA.armL or sA.armS, sA.kind, sA.expiry, sA.hold, f_legOk(sA.armL, sA.pxL, sA.stopL), sA.pxL, sA.stopL, sA.tgtL, f_legOk(sA.armS, sA.pxS, sA.stopS), sA.pxS, sA.stopS, sA.tgtS, sA.armL ? sA.zBot : float(na), sA.armS ? sA.zTop : float(na), sA.zTop, sA.zBot, sA.zKind, true, ctxBlocked, ctxUnverified, estCost, f_ident("A"), sA.brief, handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
+MV mB = f_mach(confirmed, lw_B, lp_B, ln_B, sB.armL or sB.armS, sB.kind, sB.expiry, sB.hold, f_legOk(sB.armL, sB.pxL, sB.stopL), sB.pxL, sB.stopL, sB.tgtL, f_legOk(sB.armS, sB.pxS, sB.stopS), sB.pxS, sB.stopS, sB.tgtS, float(na), float(na), sB.zTop, sB.zBot, sB.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("B"), sB.brief, handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
+MV mC = f_mach(confirmed, lw_C, lp_C, ln_C, sC.armL or sC.armS, sC.kind, sC.expiry, sC.hold, f_legOk(sC.armL, sC.pxL, sC.stopL), sC.pxL, sC.stopL, sC.tgtL, f_legOk(sC.armS, sC.pxS, sC.stopS), sC.pxS, sC.stopS, sC.tgtS, float(na), float(na), sC.zTop, sC.zBot, sC.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("C"), sC.brief, handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
+MV mD = f_mach(confirmed, lw_D, lp_D, ln_D, sD.armL or sD.armS, sD.kind, sD.expiry, sD.hold, f_legOk(sD.armL, sD.pxL, sD.stopL), sD.pxL, sD.stopL, sD.tgtL, f_legOk(sD.armS, sD.pxS, sD.stopS), sD.pxS, sD.stopS, sD.tgtS, float(na), float(na), sD.zTop, sD.zBot, sD.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("D"), sD.brief, handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
+MV mE = f_mach(confirmed, lw_E, lp_E, ln_E, sE.armL or sE.armS, sE.kind, sE.expiry, sE.hold, f_legOk(sE.armL, sE.pxL, sE.stopL), sE.pxL, sE.stopL, sE.tgtL, f_legOk(sE.armS, sE.pxS, sE.stopS), sE.pxS, sE.stopS, sE.tgtS, float(na), float(na), sE.zTop, sE.zBot, sE.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("E2"), sE.brief, handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
+MV mH = f_mach(confirmed, lw_H, lp_H, ln_H, sH.armL or sH.armS, sH.kind, sH.expiry, sH.hold, f_legOk(sH.armL, sH.pxL, sH.stopL), sH.pxL, sH.stopL, sH.tgtL, f_legOk(sH.armS, sH.pxS, sH.stopS), sH.pxS, sH.stopS, sH.tgtS, float(na), float(na), sH.zTop, sH.zBot, sH.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("H"), sH.brief, handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
 array<MV> mvs = array.new<MV>()
 mvs.push(mA)
 mvs.push(mB)
@@ -834,7 +902,38 @@ adHold = adoptLive ? t_hold : ad.hold
 adLo = adoptLive ? t_lo : ad.lo
 adHi = adoptLive ? t_hi : ad.hi
 firstRt = barstate.isrealtime and not barstate.isrealtime[1]
-PV pv = f_pos(adoptLive or adoptHist, adI, adUid, adDir, adKind, adEntry, adEntryIdx, adTrig, adStop, adTgt, adHold, adLo, adHi, isRtT, adoptLive ? a_plLots : float(na), adoptLive ? a_plLoss : float(na), confirmed, exitAll, exitD, firstRt, t_uid, t_first, t_amb)
+[sOk, sLots, sRisk0] = f_simPlan(adEntry, adStop, adoptLive ? simBalF : simBalH)
+PV pv = f_pos(adoptLive or adoptHist, adI, adUid, adDir, adKind, adEntry, adEntryIdx, adTrig, adStop, adTgt, adHold, adLo, adHi, isRtT, adoptLive ? a_plLots : float(na), adoptLive ? a_plLoss : float(na), confirmed, exitAll, exitD, firstRt, t_uid, t_first, t_amb, sOk ? sLots : float(na), sOk ? sRisk0 : float(na))
+// ==== EVENT LEDGER (varip) BEGIN - performance ledger: a trade is recorded ONCE per setup identity and category, only from a CLOSED simulated position with a frozen size
+if barstate.isfirst
+    simBalH := simBal0
+    simBalF := simBal0
+bool closedNow = pv.on and pv.st != ST_MANAGE and not na(pv.exitPx) and pv.exitPx > 0.0
+if closedNow
+    bool fwdT = pv.obs
+    if pv.uid != (fwdT ? pfLastUidF : pfLastUidH)
+        if na(pv.simLots)
+            if fwdT
+                pfSkipF += 1
+                pfLastUidF := pv.uid
+            else
+                pfSkipH += 1
+                pfLastUidH := pv.uid
+        else
+            grossT = pv.dir * (pv.exitPx - pv.entry) * pv.simLots * cs
+            costsT = pv.simLots * (spreadEst + slipEst) * cs + pv.simLots * commUsd
+            netT = grossT - costsT
+            rT = pv.simRisk > 0.0 ? netT / pv.simRisk : 0.0
+            rec = str.tostring(time) + ";" + str.tostring(netT) + ";" + str.tostring(rT) + ";" + str.tostring(costsT) + "|"
+            if fwdT
+                pfF := pfF + rec
+                pfLastUidF := pv.uid
+                simBalF += netT
+            else
+                pfH := pfH + rec
+                pfLastUidH := pv.uid
+                simBalH += netT
+// ==== EVENT LEDGER (varip) END
 // E2 cooldown restarts at the (simulated) exit of an E2 position, as in the Python strategy (last signal OR observed exit)
 if pv.on and pv.st != ST_MANAGE and pv.termIdx == bar_index and pv.cand == 4
     if pv.dir > 0

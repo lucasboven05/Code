@@ -1,3 +1,5 @@
+> **V4 (research/21, D-084…D-090) supersedes parts of this document:** canonical timeframe, observed chronology, identities, alert budget (sliding window, one consolidated alert), market trigger vs approval, ledger, market states. Read research/21 and STATUS.md first.
+
 # 20 — APEX Intelligence V3: critical live-engine audit, findings and the redesigned live engine (EXPERIMENTAL — nothing here is validated)
 Owner request 2026-11-29 after an independent static review. **Nothing in this document is evidence of an edge; no strategy is profitable or validated; compile in TradingView and real-time behaviour are UNVERIFIED.** The frozen 429 configurations, the registry, the multiple-testing controls and the untouched holdout are unchanged; the six candidates' definitions are unchanged (two Pine-only parity fixes below bring Pine *closer* to the frozen Python definitions).
 

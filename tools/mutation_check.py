@@ -130,7 +130,7 @@ MUTANTS = [
     ("LIVE: gap beyond the stop accepted as an entry", "src/live/state_machine.py", "    if (entry - s.stop) * d <= 0:", "    if False:"),
     ("LIVE: adopted setup shown as a missed entry instead of handed off", "src/live/state_machine.py", "        if ctx.adopted:", "        if False:"),
     ("LIVE: setups armed on an unfinished bar", "src/live/state_machine.py", "if b.confirmed and arm is not None:", "if arm is not None:"),
-    ("LIVE: position resolves same-candle stop+target in favour of the target", "src/live/position.py", "    if stop_hit:\n        return replace(pos, state=S.STOP_REACHED, term_idx=b.idx, ambiguous", "    if stop_hit and not tgt_hit:\n        return replace(pos, state=S.STOP_REACHED, term_idx=b.idx, ambiguous"),
+    ("LIVE: position resolves same-candle stop+target in favour of the target", "src/live/position.py", "    if stop_hit:\n        gap = ", "    if stop_hit and not tgt_hit:\n        gap = "),
     ("LIVE: trigger-candle stop touch ignored", "src/live/position.py", "if b.idx == pos.trig_idx + 1 and pos.kind != \"MKT\" and", "if False and"),
     ("LIVE: clock exit applied on an unfinished bar", "src/live/position.py", "if b.confirmed and exit_txt:", "if exit_txt:"),
     ("LIVE: arbitration picks one of several opportunities instead of abstaining", "src/live/arbiter.py", "if len(opps) > 1:", "if len(opps) > 99:"),
@@ -152,6 +152,21 @@ MUTANTS = [
     ("LIVE: margin cap not enforced", "src/live/risk_gate.py", "if margin > margin_cap * equity:", "if False:"),
     ("LIVE: journal lead time uses the candle time instead of the observed time", "src/live/journal.py", "lead.append((nxt[0].obs_ms - p.obs_ms) / 60_000.0)", "lead.append((nxt[0].t_ms - p.t_ms) / 60_000.0)"),
     ("LIVE: journal expectancy ignores costs", "src/live/journal.py", "net = [r - cost_r for r in rs]", "net = list(rs)"),
+    ("LIVE: performance breakeven band removed (floating-point dust counts as a win)", "src/live/performance.py", "        wins, losses = [x for x in ts if x.net > EPS], [x for x in ts if x.net < -EPS]", "        wins, losses = [x for x in ts if x.net > 0], [x for x in ts if x.net < 0]"),
+    ("LIVE: win rate counts breakevens in the denominator", "src/live/performance.py", "win_rate=len(wins) / (len(wins) + len(losses)) if wins or losses else None", "win_rate=len(wins) / n if wins or losses else None"),
+    ("LIVE: profit factor 0 instead of n/a without a losing trade", "src/live/performance.py", "profit_factor=(gp / abs(gl)) if gl < 0 else None", "profit_factor=(gp / abs(gl)) if gl < 0 else 0.0"),
+    ("LIVE: duplicate trade records accepted", "src/live/performance.py", "        if t.category not in CATEGORIES or key in self._seen:", "        if t.category not in CATEGORIES:"),
+    ("LIVE: simulated balance mixes categories", "src/live/performance.py", "sum(x.net for x in self.trades if x.category == category and x.exit_t <= t_ms)", "sum(x.net for x in self.trades if x.exit_t <= t_ms)"),
+    ("LIVE: commission ignored in trade costs", "src/live/performance.py", "    costs = lots * (c.spread + c.slippage) * c.contract + lots * c.commission_per_lot", "    costs = lots * (c.spread + c.slippage) * c.contract"),
+    ("LIVE: net P/L ignores costs", "src/live/performance.py", "    net = gross - costs", "    net = gross"),
+    ("LIVE: frozen planned risk excludes spread and slippage", "src/live/performance.py", "return lots * ((abs(entry - stop) + c.spread + c.slippage) * c.contract + c.commission_per_lot)", "return lots * (abs(entry - stop) * c.contract + c.commission_per_lot)"),
+    ("LIVE: breakeven does not end the win/loss streaks", "src/live/performance.py", "ws, ls = (ws + 1, 0) if x.net > EPS else ((0, ls + 1) if x.net < -EPS else (0, 0))", "ws, ls = (ws + 1, 0) if x.net > EPS else ((0, ls + 1) if x.net < -EPS else (ws, ls))"),
+    ("LIVE: maximum drawdown not tracked", "src/live/performance.py", "            dd = max(dd, peak - bal)", "            dd = 0.0"),
+    ("LIVE: 7-day period window wrong", "src/live/performance.py", '"7d": now_ms - 7 * DAY_MS', '"7d": now_ms - 70 * DAY_MS'),
+    ("LIVE: weekly closure ignores Friday evening", "src/live/session.py", "    return dow == 5 or (dow == 4 and minute >= 1020) or (dow == 6 and minute < 1020)", "    return dow == 5 or (dow == 6 and minute < 1020)"),
+    ("LIVE: data never becomes stale", "src/live/session.py", '    return "DATA STALE" if age > max(3 * tf_sec * 1000, MIN_STALE_MS) else "LIVE"', '    return "DATA STALE" if age > 10 ** 12 else "LIVE"'),
+    ("LIVE: unsupported timeframe not detected", "src/live/session.py", '    if timeframe_role(tf_sec, standard_chart, forced) == "UNSUPPORTED":', "    if False:"),
+    ("LIVE: non-standard chart types accepted", "src/live/session.py", "    if not standard_chart:\n        return \"UNSUPPORTED\"", "    if False:\n        return \"UNSUPPORTED\""),
     ("LIVE: live extremes use the whole candle instead of the OBSERVED prices since the trigger tick", "src/live/state_machine.py", "return (b.c, b.c) if ctx.obs is None else (min(ctx.obs[0], b.c), max(ctx.obs[1], b.c))", "return (b.l, b.h)"),
     ("LIVE: a candle-close signal is judged by its own earlier price range", "src/live/state_machine.py", "(b.l, b.h) if (b.idx > s.trig_idx or s.kind != \"MKT\") else (math.inf, -math.inf)", "(b.l, b.h)"),
     ("LIVE: OCO first leg guessed from the candle open in live", "src/live/state_machine.py", "obs_first = [h for h in hits if h[0] == ctx.obs_dir]", "obs_first = []"),
@@ -189,7 +204,7 @@ def main():
             tests = ["tests/test_candidates.py", "tests/test_candidates_levels.py", "tests/test_candidates_audit.py", "tests/test_placebo_flip.py", "tests/test_exec_known_answer.py"]
             extra = ["-k", "not null_calibration"]
         elif name.startswith("LIVE"):
-            tests = ["tests/test_live_candidate.py", "tests/test_live_position.py", "tests/test_live_events.py", "tests/test_live_gate.py", "tests/test_live_scenarios.py", "tests/test_live_chronology.py"]
+            tests = ["tests/test_live_candidate.py", "tests/test_live_position.py", "tests/test_live_events.py", "tests/test_live_gate.py", "tests/test_live_scenarios.py", "tests/test_live_chronology.py", "tests/test_live_session.py", "tests/test_live_performance.py"]
         elif name.startswith("3A"):
             tests = ["tests/test_third_party_data.py", "tests/test_tournament.py"]
         elif name.startswith("TOURN"):

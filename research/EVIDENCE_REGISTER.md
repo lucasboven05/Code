@@ -132,3 +132,14 @@ Chart mode = bid for XAUUSD/EURUSD/NDX100 · contract sizes 100 / 100,000 / 20 �
 | Early-warning usefulness, entry-timing variants, P3 concepts | HYPOTHESIS: forward journal only; any variant = new registered trial | D-073, `research/20` §10 |
 | Profitability of any strategy or of the display | **No claim** | - |
 
+## APEX V4 (2026-11-29) — compile fix, observed chronology, performance ledger; no new alpha
+| Item | Status | Evidence / note |
+|---|---|---|
+| Pine compiles in TradingView | **UNVERIFIED** (V3 failed with CE10132; V4 fixes it; the owner has not confirmed V4) | docs/PINE_VERIFICATION_LEVELS.md |
+| Static compiler-rule checks (UDT literal defaults, built-in arity, shadowing, array indices, table rows) | TESTED (offline heuristics, not a compile) | `tests/test_pine.py`, `tools/check_pine.py` |
+| Observed-price chronology, deterministic identities, consolidated rolling-budget alerts (Python reference) | TESTED (synthetic); Pine mirror IMPLEMENTED, **real-time UNVERIFIED** | `tests/test_live_chronology.py`, `test_live_events.py` |
+| Market states (closed / stale / unsupported), timeframe roles | TESTED (reference); the weekly schedule is an ASSUMPTION (UNVERIFIED for FXCM / IG) | `tests/test_live_session.py` |
+| Simulated selected-trade ledger and its metrics | TESTED with hand-calculated trades; the numbers it will produce on market data are **not evidence of an edge** | `tests/test_live_performance.py` |
+| Canonical 15m host, D on a separate 5m instance | DECISION (cross-timeframe sync in one script investigated: infeasible) | research/21 §1 |
+| Profitability of any strategy or of the display | **No claim** | - |
+

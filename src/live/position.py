@@ -69,6 +69,7 @@ class Pos:
     observed: bool = False           # adopted on a REAL-TIME bar (user-facing); history-adopted positions are review-only and never carried into live
     plan_lots: float | None = None   # FROZEN at the entry event (None = specifications not verified)
     plan_risk: float | None = None   # FROZEN planned loss at the stop, incl. estimated costs (gaps can exceed it)
+    exit_px: float | None = None     # the simulated exit price (stop level - or the gap open if worse, target level, or the closing price of a rule exit)
 
     @property
     def setup_id(self):
@@ -98,30 +99,31 @@ def step(pos: Pos | None, b, exit_txt: str, p: Params = Params(), trk: Track | N
     d = pos.dir
     if pos.observed and trk is not None and trk.uid == pos.uid:           # LIVE: the OBSERVED chronology decides; nothing before the trigger tick can hit the stop or the target
         if trk.first == "stop":
-            return replace(pos, state=S.STOP_REACHED, term_idx=b.idx, ambiguous=trk.amb,
+            return replace(pos, state=S.STOP_REACHED, term_idx=b.idx, ambiguous=trk.amb, exit_px=pos.stop,
                            reason="stop touched" + (" (target also touched in the same candle after the entry: stop assumed first)" if trk.amb else ""))
         if trk.first == "target":
-            return replace(pos, state=S.TARGET_REACHED, term_idx=b.idx, reason="target touched")
+            return replace(pos, state=S.TARGET_REACHED, term_idx=b.idx, reason="target touched", exit_px=pos.tgt)
         if b.confirmed and pos.hold > 0 and b.idx - pos.entry_idx >= pos.hold:
-            return replace(pos, state=S.EXIT_SIGNAL, term_idx=b.idx, reason="time exit")
+            return replace(pos, state=S.EXIT_SIGNAL, term_idx=b.idx, reason="time exit", exit_px=b.c)
         if b.confirmed and exit_txt:
-            return replace(pos, state=S.EXIT_SIGNAL, term_idx=b.idx, reason=exit_txt)
+            return replace(pos, state=S.EXIT_SIGNAL, term_idx=b.idx, reason=exit_txt, exit_px=b.c)
         return pos
     if b.idx == pos.trig_idx and pos.kind != "MKT":                       # pending order triggered in THIS bar: no judgement until the bar is complete (extremes accumulate)
         return replace(pos, tb_l=min(pos.tb_l, b.l), tb_h=max(pos.tb_h, b.h))
     if b.idx == pos.trig_idx + 1 and pos.kind != "MKT" and ((pos.tb_l <= pos.stop) if d > 0 else (pos.tb_h >= pos.stop)):
-        return replace(pos, state=S.STOP_REACHED, term_idx=pos.trig_idx, reason="stop touched in the trigger candle (conservative)")
+        return replace(pos, state=S.STOP_REACHED, term_idx=pos.trig_idx, reason="stop touched in the trigger candle (conservative)", exit_px=pos.stop)
     stop_hit = b.l <= pos.stop if d > 0 else b.h >= pos.stop
     tgt_hit = b.h >= pos.tgt if d > 0 else b.l <= pos.tgt
     if stop_hit:
-        return replace(pos, state=S.STOP_REACHED, term_idx=b.idx, ambiguous=bool(tgt_hit),
+        gap = (min(pos.stop, b.o) if d > 0 else max(pos.stop, b.o)) if b.idx > pos.entry_idx else pos.stop        # a candle that OPENS beyond the stop fills at the open (never better than the stop)
+        return replace(pos, state=S.STOP_REACHED, term_idx=b.idx, ambiguous=bool(tgt_hit), exit_px=gap,
                        reason="stop touched" + (" (target also touched in the same candle: stop assumed first)" if tgt_hit else ""))
     if tgt_hit:
-        return replace(pos, state=S.TARGET_REACHED, term_idx=b.idx, reason="target touched")
+        return replace(pos, state=S.TARGET_REACHED, term_idx=b.idx, reason="target touched", exit_px=pos.tgt)
     if b.confirmed and pos.hold > 0 and b.idx - pos.entry_idx >= pos.hold:
-        return replace(pos, state=S.EXIT_SIGNAL, term_idx=b.idx, reason="time exit")
+        return replace(pos, state=S.EXIT_SIGNAL, term_idx=b.idx, reason="time exit", exit_px=b.c)
     if b.confirmed and exit_txt:
-        return replace(pos, state=S.EXIT_SIGNAL, term_idx=b.idx, reason=exit_txt)
+        return replace(pos, state=S.EXIT_SIGNAL, term_idx=b.idx, reason=exit_txt, exit_px=b.c)
     return pos
 
 
@@ -129,4 +131,4 @@ def whipsaw_loss(cand: str, s: Setup, b, observed: bool) -> Pos:
     """Both OCO levels crossed in one candle AFTER the first leg had been presented: the nearer leg filled and was stopped by the other level (conservative)."""
     d, px, stop, tgt = s.whip
     return Pos(cand, s.uid, d, s.kind, px, b.idx, b.idx, stop, tgt, s.hold, b.l, b.h, state=S.STOP_REACHED, term_idx=b.idx, ambiguous=True, observed=observed,
-               reason="both breakout levels crossed in one candle: the first leg was stopped out (conservative)")
+               reason="both breakout levels crossed in one candle: the first leg was stopped out (conservative)", exit_px=stop)

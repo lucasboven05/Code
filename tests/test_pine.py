@@ -40,7 +40,7 @@ def test_indicator_and_strategy_share_the_same_engine_text():
     ind, strat = [(ROOT / "pine" / n).read_text(encoding="utf-8") for n in ("APEX_Research_Indicator.pine", "APEX_Research_Strategy.pine")]
     marker = "// ---------------------------------------------------------------- shared series (all causal)"
     end = "// collect the enabled signal objects"
-    norm = lambda t: "\n".join(l for l in t.split(marker)[1].split(end)[0].splitlines() if not l.startswith("selEff = "))   # only the selection expression may differ
+    norm = lambda t: "\n".join(l for l in t.split(marker)[1].split(end)[0].splitlines() if not l.startswith(("selEff = ", "tfOk15 = ", "tfOk5  = ")))   # only the selection expression may differ
     assert norm(ind) == norm(strat)                                                      # identical signal logic in both scripts
     assert 'selEff = isResearch ? setupSel : "ALL (indicator only)"' in ind and "selEff = setupSel" in strat
 
@@ -143,7 +143,8 @@ def test_pine_ledger_constants_display_names_and_journal_v2_mirror_the_python_re
     assert f"nWin >= {L.hard_cap} or (isLowEv and (nWin >= {L.low_cap} or a_barLow >= {L.per_bar_low}))" in t and f"now - int(str.tonumber(tk)) < {L.win_ms}" in t      # a TRUE rolling window
     assert f"nHit > {L.max_repeats} or (dispDev and nHit > 1)" in t
     arr = re.search(r'var array<string> DISP = array\.from\(([^)]*)\)', t).group(1)
-    assert [x.strip().strip('"') for x in arr.split(",")] == [DISPLAY[S(i)] for i in range(15)]
+    names = [x.strip().strip('"') for x in arr.split(",")]
+    assert names[:15] == [DISPLAY[S(i)] for i in range(15)] and names[15:] == ["MARKET CLOSED", "DATA STALE", "TIMEFRAME UNSUPPORTED"]       # UI-only market states follow the 15 machine states
     p = Params()
     assert p.exec_window == 2 and re.search(r'execWin\s*= input\.int\(2,', t) and re.search(r'tolAtr\s*= input\.float\(0\.25,', t)
     jl = 'jl = "APEXJ|2|" + syminfo.tickerid + "|" + str.tostring(tfMin) + "|" + rqCand.get(k) + "|" + rqId.get(k) + "|" + ev + "|" + str.tostring(time) + "|" + str.tostring(timenow) + "|" + str.tostring(a_seq) + "|" + str.tostring(rqDir.get(k))'
@@ -182,23 +183,25 @@ def test_ui_contract_clean_default_named_objects_and_plain_language():
     t = _ind()
     assert 'input.string("SIMPLE", "Display mode", options=["SIMPLE", "STANDARD", "RESEARCH"]' in t and "SIMPLE (autopilot analysis)" not in t
     assert "showHist   = input.bool(false" in t and "showHist and not isResearch" in t and "showFlag   = input.bool(false" in t        # no history and no duplicate flag by default
-    for named in ('"ENTRY "', '"STOP "', '"TARGET "', '"INVALIDATION "', '"WATCH TRIGGER: "', "BULLISH FVG", "BEARISH FVG", "BULLISH ORDER BLOCK + FVG", "SQUEEZE BOX",
+    for named in ('"ENTRY "', '"STOP "', '"TARGET "', '"INVALIDATION "', '"WATCH LEVEL: "', "BULLISH FVG", "BEARISH FVG", "BULLISH ORDER BLOCK + FVG", "SQUEEZE BOX",
                   "OPENING RANGE HIGH", "SQUEEZE BOX TOP", "PREVIOUS-DAY HIGH", "MEAN (reversion target)", "BUY TRIGGER: previous candle high", "(developing)"):
         assert named in t, named
     for plain in ("PREPARE LONG", "PREPARE SHORT", "LONG TRIGGERED", "SHORT TRIGGERED", "ENTRY MISSED", "CANCELLED", "WAIT FOR CLOSE", "TARGET HIT", "STOP HIT", "MONITORING TRADE", "NO TRADE", "WATCHING", "SCANNING", "EXIT SIGNAL"):
         assert plain in t, plain
-    assert 'isResearch ? CODES.get(i) + " " + PLAIN.get(i) : PLAIN.get(i)' in t
-    panel = t.split("if barstate.islast and showDash")[1].split("    if isResearch")[0]
+    assert 'isResearch ? f_code(i) + " " + f_plainN(i) : f_plainN(i)' in t
+    panel = t.split("if barstate.islast and showDash")[1].split("\n    if isResearch\n")[0]
     assert "CODES" not in panel                                                                                                         # strategy codes are only printed by f_candName in RESEARCH mode
-    assert "color.green : s == ST_SELL or s == ST_STOP ? color.red" in t and 'color.red, "STOP ' in t and 'color.green, "TARGET ' in t and 'color.blue, "ENTRY ' in t
-    assert 'f_row(pnl, r, "RISK DATA", riskDataTxt, riskDataCol)' in t                                                                # scanning shows risk-data availability
-    assert "no candidate is registered for this chart timeframe" in t and "tfOk15" in t and "tfOk5" in t
+    assert "color.green : s == ST_SELL or s == ST_STOP ? color.red" in t                                                                        # green bullish / target, red bearish / stop
+    assert 'color.red, "STOP " + f_px(vStop), -vDir * sep)' in t and 'color.green, "TARGET " + f_px(vTgt), 0.0)' in t and 'color.blue, isMon ? "ENTRY "' in t   # stop red, target green, entry blue
+    assert '"BUY TRIGGER "' in t and '"SELL TRIGGER "' in t and "twoSided and isSimple" in t                                                    # two-sided breakouts: only the two separated trigger levels in SIMPLE
+    assert 'f_put(pnl, r, "No eligible opportunity."' in t and "Use 15m standard candles (H, E2, C, B, A) or 5m (D)" in t and "tfOk15" in t and "tfOk5" in t     # scanning: only status + one line; unsupported timeframe says so
 
 
 def test_timeframe_guard_disables_candidates_on_unregistered_timeframes_in_both_scripts():
     for n in ("APEX_Research_Indicator.pine", "APEX_Research_Strategy.pine"):
         t = (ROOT / "pine" / n).read_text(encoding="utf-8")
-        assert "tfOk15 = forceTf or tfSec == 900" in t and "tfOk5  = forceTf or tfSec == 300" in t
+        assert ("tfOk15 = (forceTf and isResearch) or tfSec == 900" in t) == (n.endswith("Indicator.pine")) and ("tfOk15 = (forceTf and true) or tfSec == 900" in t) == (n.endswith("Strategy.pine"))   # forceTf = RESEARCH mode only
+        assert "tfOk5  = (forceTf and" in t
         for line in ('onH  = tfOk15 and', 'onD1 = tfOk5 and', 'onD2 = tfOk5 and', 'onE  = tfOk15 and', 'onC  = tfOk15 and', 'onB  = tfOk15 and', 'onA  = tfOk15 and'):
             assert line in t, line
 
@@ -276,3 +279,43 @@ def test_every_udt_in_both_scripts_has_literal_defaults_and_no_candidate_array_u
     for n in ("APEX_Research_Indicator.pine", "APEX_Research_Strategy.pine"):
         t = (ROOT / "pine" / n).read_text(encoding="utf-8")
         assert chk.compiler_rule_errors(t) == [], n
+
+
+def test_v4_market_states_mirror_the_python_session_module_and_unused_rows_are_cleared():
+    t = _ind()
+    assert 'schedClosed = nowNyDow == dayofweek.saturday or (nowNyDow == dayofweek.friday and nowNyMin >= 1020) or (nowNyDow == dayofweek.sunday and nowNyMin < 1020)' in t
+    assert "staleFeed = not schedClosed and lastBarAgeMs > math.max(3 * timeframe.in_seconds() * 1000, 180000)" in t
+    assert "mktState = not (chart.is_standard and (tfOk15 or tfOk5)) ? 3 : schedClosed ? 1 : staleFeed ? 2 : 0" in t              # unsupported wins over closed wins over stale (same order as src/live/session.py)
+    assert "table.clear(pnl, 0, 0, 0, 13)" in t and "table.clear(perfT, 0, 0, 0, 7)" in t and "table.clear(resT, 0, 0, 1, 16)" in t   # no previous trade information can survive in an unused row
+    assert 'isResearch' in t.split("if mktState != 0")[1].split("else if dState == ST_SCAN")[0]                                       # RESEARCH keeps the historical review while a market state is shown
+    sys.path.insert(0, str(ROOT / "src"))
+    try:
+        from live.session import MIN_STALE_MS
+    finally:
+        sys.path.remove(str(ROOT / "src"))
+    assert str(MIN_STALE_MS) in t
+
+
+def test_v4_performance_ledger_text_mirrors_the_python_definitions():
+    t = _ind()
+    assert "net > 0.005" in t and "net < -0.005" in t                                                                                 # half-a-cent breakeven band = performance.EPS
+    assert 'if pv.uid != (fwdT ? pfLastUidF : pfLastUidH)' in t and "closedNow = pv.on and pv.st != ST_MANAGE" in t                   # one record per setup identity and category
+    assert "o_simLots := pSimLots" in t and "grossT = pv.dir * (pv.exitPx - pv.entry) * pv.simLots * cs" in t and "netT = grossT - costsT" in t   # frozen size; P/L from the frozen size
+    assert "rT = pv.simRisk > 0.0 ? netT / pv.simRisk : 0.0" in t and "simBalF += netT" in t and "simBalH += netT" in t                  # R from the frozen planned risk; simulated balance per category
+    assert '100.0 * pfW / pfDec' in t and "pfGp / math.abs(pfGl)" in t and "pfGl < 0.0" in t                                          # win rate = wins / (wins + losses); profit factor n/a without a losing trade
+    assert 'perfCat    = input.string("HISTORICAL SIMULATION"' in t and "ACTUAL (recorded by you: not available inside Pine)" in t and "FORWARD PAPER" in t
+    assert "separate from the balance you type above" in t and "simBalH" in t and "nasUnknown" in t
+    sys.path.insert(0, str(ROOT / "src"))
+    try:
+        from live.performance import EPS
+    finally:
+        sys.path.remove(str(ROOT / "src"))
+    assert EPS == 0.005
+
+
+def test_v4_sizing_uses_the_current_price_freezes_the_plan_and_never_assumes_nasdaq():
+    t = _ind()
+    assert "dState == ST_BUY or dState == ST_SELL ? close :" in t                                                                      # size from the CURRENT executable-price estimate
+    assert "[fok, flots, floss, fwhy] = f_plan(close, vStop)" in t and "a_plLots := fok ? flots : na" in t                           # frozen at the entry event
+    assert "math.floor((lotMax > 0.0 ? math.min(raw, lotMax) : raw) / lotStep) * lotStep" in t                                         # round DOWN after the maximum-volume cap
+    assert "profit at target" in t and "% of the typed balance" in t and "loss at stop" in t and "gaps and slippage can exceed it" in t

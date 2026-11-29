@@ -29,13 +29,14 @@ isResearch = uiMode == "RESEARCH"
 def build(kind: str) -> str:
     engine = (SRC / "engine.pine").read_text(encoding="utf-8")
     risk = (SRC / "risk_common.pine").read_text(encoding="utf-8")
-    ui_inputs, sel_expr = "", "setupSel"
+    ui_inputs, sel_expr, force_ok = "", "setupSel", "true"
     if kind == "indicator":
         opts = "[" + ", ".join(OPTS + ['"ALL (indicator only)"']) + "]"
         default = "ALL (indicator only)"
         head = '//@version=6\nindicator("APEX Intelligence Indicator [EXPERIMENTAL]", shorttitle = "APEX-I", overlay = true, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)\n'
         ui_inputs = UI_MODE
         sel_expr = 'isResearch ? setupSel : "ALL (indicator only)"'
+        force_ok = "isResearch"
         tail = (SRC / "live_core.pine").read_text(encoding="utf-8") + (SRC / "indicator_ui.pine").read_text(encoding="utf-8")
     else:
         opts = "[" + ", ".join(OPTS) + "]"
@@ -46,7 +47,7 @@ def build(kind: str) -> str:
                 'calc_on_every_tick = false, process_orders_on_close = false, fill_orders_on_standard_ohlc = true, margin_long = 5, margin_short = 5, '
                 'max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)\n')
         tail = (SRC / "strategy_exec.pine").read_text(encoding="utf-8")
-    engine = engine.replace("{{UI_INPUTS}}", ui_inputs).replace("{{SEL_EXPR}}", sel_expr).replace("{{SETUP_OPTIONS}}", opts).replace("{{DEFAULT_SETUP}}", default)
+    engine = engine.replace("{{UI_INPUTS}}", ui_inputs).replace("{{SEL_EXPR}}", sel_expr).replace("{{FORCE_OK}}", force_ok).replace("{{SETUP_OPTIONS}}", opts).replace("{{DEFAULT_SETUP}}", default)
     first, rest = head.split("\n", 1)
     return first + "\n" + NOTICE + "\n" + rest + engine + risk + tail
 

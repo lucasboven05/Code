@@ -156,6 +156,7 @@ type Sig
     int expiry = 0
     int hold = 0
     string why = ""
+    string brief = ""
     float zTop = na
     float zBot = na
     string zKind = ""
@@ -171,8 +172,8 @@ confirmed = barstate.isconfirmed
 selEff = setupSel
 isAll = selEff == "ALL (indicator only)"
 tfSec  = timeframe.in_seconds()
-tfOk15 = forceTf or tfSec == 900
-tfOk5  = forceTf or tfSec == 300
+tfOk15 = (forceTf and true) or tfSec == 900          // forceTf works in RESEARCH mode only (the indicator); registered timeframes: 15m for H, E2, C, B, A
+tfOk5  = (forceTf and true) or tfSec == 300          // 5m for D (its own instance: monitoring-only, separate ledger)
 onH  = tfOk15 and (isAll or selEff == "H Inside-bar breakout")
 onD1 = tfOk5 and (isAll or selEff == "D1 ORB breakout")
 onD2 = tfOk5 and (isAll or selEff == "D2 ORB retest")
@@ -202,6 +203,7 @@ if onH and confirmed
             sH.expiry := hExpiry
             sH.hold := hHold
             sH.why := "H inside bar: bar[1] range " + str.tostring((mh - ml) / atr14, "#.0#") + " ATR contains this bar. Buy-stop above the mother high / sell-stop below the mother low (one-cancels-other, valid " + str.tostring(hExpiry) + " bars); stop = opposite mother extreme; target " + str.tostring(rrInput) + "R. Minimal-parameter benchmark."
+            sH.brief := "Inside bar confirmed. Buy above " + str.tostring(bpx, format.mintick) + " or sell below " + str.tostring(spx, format.mintick) + " (one cancels the other)."
 
 // ================================================================ D - opening range breakout (D1) / breakout-retest (D2)
 dAuto = str.contains(syminfo.ticker, "NAS") or str.contains(syminfo.ticker, "NDX") or str.contains(syminfo.ticker, "US100") ? "NAS" : str.contains(syminfo.ticker, "XAU") ? "XAU" : "EUR"
@@ -276,6 +278,7 @@ if (onD1 or onD2) and confirmed and orFin and not dDone and not na(atr15) and dM
                 sD.stopS := stp
                 sD.tgtS := tgtFrom(-1, close, stp, dRR)
             sD.why := (onD2 ? "D2 retest: " : "D1 breakout: ") + "first close outside the " + str.tostring(dOrMin) + "-minute opening range (" + str.tostring(orL, format.mintick) + " - " + str.tostring(orH, format.mintick) + ", " + dTz + "), inside the session window. Stop = opposite range bound (capped 2 x 15M ATR); target " + str.tostring(dRR) + "R; exit by the clock at the window end."
+            sD.brief := "First candle close " + (dSide > 0 ? "above" : "below") + " the opening range (" + str.tostring(orL, format.mintick) + " - " + str.tostring(orH, format.mintick) + ")."
 
 // ================================================================ E2 - z-score mean reversion (market entry, frozen SMA target)
 eSma = ta.sma(close, eN)
@@ -307,6 +310,7 @@ if onE and confirmed and not na(eSma) and eSd > 0 and (not eGate or er30 <= 0.30
                 sE.stopS := stp
                 sE.tgtS := eSma
             sE.why := "E2 mean reversion: z = " + str.tostring(eZv, "#.0#") + " (|z| >= " + str.tostring(eZ) + ") vs the " + str.tostring(eN) + "-bar mean; efficiency ratio " + str.tostring(er30, "#.00") + (eGate ? " (<= 0.30 gate on)" : " (gate off)") + ". Target = the mean AT SIGNAL TIME (frozen), stop " + str.tostring(eStopAtr) + " ATR, time exit " + str.tostring(eHold) + " bars. Loses in strong trends (negative skew)."
+            sE.brief := "Candle closed " + str.tostring(math.abs(eZv), "#.0") + " standard deviations " + (eSide > 0 ? "below" : "above") + " its mean; the target is the mean (" + str.tostring(eSma, format.mintick) + ")."
 
 // ================================================================ C - volatility compression -> expansion
 cHiM = ta.highest(high, cM)
@@ -350,6 +354,7 @@ if onC and confirmed
                     sC.zBot := bl
                     sC.zKind := "box"
                     sC.why := "C compression: ATR percentile <= " + str.tostring(cPct, "#") + " for " + str.tostring(cM) + " bars formed a tight box (" + str.tostring(bl, format.mintick) + " - " + str.tostring(bh, format.mintick) + "); first close beyond it by 0.1 ATR. Stop = opposite box side (capped 2 ATR), target " + str.tostring(rrInput) + "R" + (cSlope ? "; 1H EMA20 slope agrees." : ".")
+                    sC.brief := "Candle closed " + (cDir > 0 ? "above" : "below") + " the squeeze box (" + str.tostring(bl, format.mintick) + " - " + str.tostring(bh, format.mintick) + ")."
     if na(cBoxH) and not cBrk
         if comp
             cRun += 1
@@ -422,6 +427,7 @@ if onB and confirmed
                     sB.stopS := stp
                     sB.tgtS := tgtFrom(-1, close, stp, rrInput)
                     sB.why := "B sweep + MSS (short): price swept above " + bFamily + " (" + str.tostring(lvHi, format.mintick) + ") and closed back below, then a displacement candle (body " + str.tostring(bodyAbs / atr14, "#.0#") + " ATR) closed below the last swing low " + str.tostring(sShortPiv, format.mintick) + ". Stop = sweep extreme + 0.25 ATR, target " + str.tostring(rrInput) + "R."
+                    sB.brief := "Buy-side liquidity was swept above " + bFamily + " (" + str.tostring(lvHi, format.mintick) + "), then a bearish candle closed below the swing low " + str.tostring(sShortPiv, format.mintick) + "."
     if sLongAct
         if bar_index - sLongBar > bN
             sLongAct := false
@@ -439,6 +445,7 @@ if onB and confirmed
                     sB.stopL := stp
                     sB.tgtL := tgtFrom(1, close, stp, rrInput)
                     sB.why := "B sweep + MSS (long): price swept below " + bFamily + " (" + str.tostring(lvLo, format.mintick) + ") and closed back above, then a displacement candle (body " + str.tostring(bodyAbs / atr14, "#.0#") + " ATR) closed above the last swing high " + str.tostring(sLongPiv, format.mintick) + ". Stop = sweep extreme - 0.25 ATR, target " + str.tostring(rrInput) + "R."
+                    sB.brief := "Sell-side liquidity was swept below " + bFamily + " (" + str.tostring(lvLo, format.mintick) + "), then a bullish candle closed above the swing high " + str.tostring(sLongPiv, format.mintick) + "."
     if not na(bHi) and high > bHi and close < bHi and not na(pkLo) and not sShortAct
         if not (lastSwpHi == bHi and bar_index - lastSwpHiBar <= bDup)
             lastSwpHi := bHi
@@ -527,6 +534,7 @@ if onA and confirmed
                 sA.stopS := stp
                 sA.tgtS := tgtFrom(-1, lim, stp, rrInput)
             sA.why := "A " + zKind + " zone (" + str.tostring(zBot, format.mintick) + " - " + str.tostring(zTop, format.mintick) + ") created at this close, aligned with the " + tfA + " structure bias (" + (biasA > 0 ? "up" : biasA < 0 ? "down" : "none") + "). Limit " + (zSide > 0 ? "buy" : "sell") + " at " + str.tostring(lim, format.mintick) + " (offset f=" + str.tostring(aF) + "), valid " + str.tostring(aExpiry) + " bars; cancel if a bar closes beyond the far edge or structure breaks the other way. Stop = far edge +/- 0.25 ATR, target " + str.tostring(rrInput) + "R."
+            sA.brief := "Confirmed " + zKind + " zone " + str.tostring(zBot, format.mintick) + " - " + str.tostring(zTop, format.mintick) + "; entry is the limit at " + str.tostring(lim, format.mintick) + "."
 
 // collect the enabled signal objects
 array<Sig> sigs = array.new<Sig>()

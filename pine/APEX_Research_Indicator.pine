@@ -160,6 +160,7 @@ type Sig
     int expiry = 0
     int hold = 0
     string why = ""
+    string brief = ""
     float zTop = na
     float zBot = na
     string zKind = ""
@@ -175,8 +176,8 @@ confirmed = barstate.isconfirmed
 selEff = isResearch ? setupSel : "ALL (indicator only)"
 isAll = selEff == "ALL (indicator only)"
 tfSec  = timeframe.in_seconds()
-tfOk15 = forceTf or tfSec == 900
-tfOk5  = forceTf or tfSec == 300
+tfOk15 = (forceTf and isResearch) or tfSec == 900          // forceTf works in RESEARCH mode only (the indicator); registered timeframes: 15m for H, E2, C, B, A
+tfOk5  = (forceTf and isResearch) or tfSec == 300          // 5m for D (its own instance: monitoring-only, separate ledger)
 onH  = tfOk15 and (isAll or selEff == "H Inside-bar breakout")
 onD1 = tfOk5 and (isAll or selEff == "D1 ORB breakout")
 onD2 = tfOk5 and (isAll or selEff == "D2 ORB retest")
@@ -206,6 +207,7 @@ if onH and confirmed
             sH.expiry := hExpiry
             sH.hold := hHold
             sH.why := "H inside bar: bar[1] range " + str.tostring((mh - ml) / atr14, "#.0#") + " ATR contains this bar. Buy-stop above the mother high / sell-stop below the mother low (one-cancels-other, valid " + str.tostring(hExpiry) + " bars); stop = opposite mother extreme; target " + str.tostring(rrInput) + "R. Minimal-parameter benchmark."
+            sH.brief := "Inside bar confirmed. Buy above " + str.tostring(bpx, format.mintick) + " or sell below " + str.tostring(spx, format.mintick) + " (one cancels the other)."
 
 // ================================================================ D - opening range breakout (D1) / breakout-retest (D2)
 dAuto = str.contains(syminfo.ticker, "NAS") or str.contains(syminfo.ticker, "NDX") or str.contains(syminfo.ticker, "US100") ? "NAS" : str.contains(syminfo.ticker, "XAU") ? "XAU" : "EUR"
@@ -280,6 +282,7 @@ if (onD1 or onD2) and confirmed and orFin and not dDone and not na(atr15) and dM
                 sD.stopS := stp
                 sD.tgtS := tgtFrom(-1, close, stp, dRR)
             sD.why := (onD2 ? "D2 retest: " : "D1 breakout: ") + "first close outside the " + str.tostring(dOrMin) + "-minute opening range (" + str.tostring(orL, format.mintick) + " - " + str.tostring(orH, format.mintick) + ", " + dTz + "), inside the session window. Stop = opposite range bound (capped 2 x 15M ATR); target " + str.tostring(dRR) + "R; exit by the clock at the window end."
+            sD.brief := "First candle close " + (dSide > 0 ? "above" : "below") + " the opening range (" + str.tostring(orL, format.mintick) + " - " + str.tostring(orH, format.mintick) + ")."
 
 // ================================================================ E2 - z-score mean reversion (market entry, frozen SMA target)
 eSma = ta.sma(close, eN)
@@ -311,6 +314,7 @@ if onE and confirmed and not na(eSma) and eSd > 0 and (not eGate or er30 <= 0.30
                 sE.stopS := stp
                 sE.tgtS := eSma
             sE.why := "E2 mean reversion: z = " + str.tostring(eZv, "#.0#") + " (|z| >= " + str.tostring(eZ) + ") vs the " + str.tostring(eN) + "-bar mean; efficiency ratio " + str.tostring(er30, "#.00") + (eGate ? " (<= 0.30 gate on)" : " (gate off)") + ". Target = the mean AT SIGNAL TIME (frozen), stop " + str.tostring(eStopAtr) + " ATR, time exit " + str.tostring(eHold) + " bars. Loses in strong trends (negative skew)."
+            sE.brief := "Candle closed " + str.tostring(math.abs(eZv), "#.0") + " standard deviations " + (eSide > 0 ? "below" : "above") + " its mean; the target is the mean (" + str.tostring(eSma, format.mintick) + ")."
 
 // ================================================================ C - volatility compression -> expansion
 cHiM = ta.highest(high, cM)
@@ -354,6 +358,7 @@ if onC and confirmed
                     sC.zBot := bl
                     sC.zKind := "box"
                     sC.why := "C compression: ATR percentile <= " + str.tostring(cPct, "#") + " for " + str.tostring(cM) + " bars formed a tight box (" + str.tostring(bl, format.mintick) + " - " + str.tostring(bh, format.mintick) + "); first close beyond it by 0.1 ATR. Stop = opposite box side (capped 2 ATR), target " + str.tostring(rrInput) + "R" + (cSlope ? "; 1H EMA20 slope agrees." : ".")
+                    sC.brief := "Candle closed " + (cDir > 0 ? "above" : "below") + " the squeeze box (" + str.tostring(bl, format.mintick) + " - " + str.tostring(bh, format.mintick) + ")."
     if na(cBoxH) and not cBrk
         if comp
             cRun += 1
@@ -426,6 +431,7 @@ if onB and confirmed
                     sB.stopS := stp
                     sB.tgtS := tgtFrom(-1, close, stp, rrInput)
                     sB.why := "B sweep + MSS (short): price swept above " + bFamily + " (" + str.tostring(lvHi, format.mintick) + ") and closed back below, then a displacement candle (body " + str.tostring(bodyAbs / atr14, "#.0#") + " ATR) closed below the last swing low " + str.tostring(sShortPiv, format.mintick) + ". Stop = sweep extreme + 0.25 ATR, target " + str.tostring(rrInput) + "R."
+                    sB.brief := "Buy-side liquidity was swept above " + bFamily + " (" + str.tostring(lvHi, format.mintick) + "), then a bearish candle closed below the swing low " + str.tostring(sShortPiv, format.mintick) + "."
     if sLongAct
         if bar_index - sLongBar > bN
             sLongAct := false
@@ -443,6 +449,7 @@ if onB and confirmed
                     sB.stopL := stp
                     sB.tgtL := tgtFrom(1, close, stp, rrInput)
                     sB.why := "B sweep + MSS (long): price swept below " + bFamily + " (" + str.tostring(lvLo, format.mintick) + ") and closed back above, then a displacement candle (body " + str.tostring(bodyAbs / atr14, "#.0#") + " ATR) closed above the last swing high " + str.tostring(sLongPiv, format.mintick) + ". Stop = sweep extreme - 0.25 ATR, target " + str.tostring(rrInput) + "R."
+                    sB.brief := "Sell-side liquidity was swept below " + bFamily + " (" + str.tostring(lvLo, format.mintick) + "), then a bullish candle closed above the swing high " + str.tostring(sLongPiv, format.mintick) + "."
     if not na(bHi) and high > bHi and close < bHi and not na(pkLo) and not sShortAct
         if not (lastSwpHi == bHi and bar_index - lastSwpHiBar <= bDup)
             lastSwpHi := bHi
@@ -531,6 +538,7 @@ if onA and confirmed
                 sA.stopS := stp
                 sA.tgtS := tgtFrom(-1, lim, stp, rrInput)
             sA.why := "A " + zKind + " zone (" + str.tostring(zBot, format.mintick) + " - " + str.tostring(zTop, format.mintick) + ") created at this close, aligned with the " + tfA + " structure bias (" + (biasA > 0 ? "up" : biasA < 0 ? "down" : "none") + "). Limit " + (zSide > 0 ? "buy" : "sell") + " at " + str.tostring(lim, format.mintick) + " (offset f=" + str.tostring(aF) + "), valid " + str.tostring(aExpiry) + " bars; cancel if a bar closes beyond the far edge or structure breaks the other way. Stop = far edge +/- 0.25 ATR, target " + str.tostring(rrInput) + "R."
+            sA.brief := "Confirmed " + zKind + " zone " + str.tostring(zBot, format.mintick) + " - " + str.tostring(zTop, format.mintick) + "; entry is the limit at " + str.tostring(lim, format.mintick) + "."
 
 // collect the enabled signal objects
 array<Sig> sigs = array.new<Sig>()
@@ -602,6 +610,16 @@ leverageIn  = input.float(0.0, "Leverage for this symbol (0 = research default: 
 spreadIn    = input.float(0.0, "Estimated spread in price units (0 = conservative default for the symbol)", minval=0.0, group=G_UI)
 slipIn      = input.float(-1.0, "Conservative slippage in price units (-1 = default for the symbol)", group=G_UI)
 commIn      = input.float(-1.0, "Commission in USD per lot round turn (-1 = default: 5 for XAUUSD/EURUSD, 0 for Nasdaq)", group=G_UI)
+G_PF = "14 Performance ledger (SIMULATED selected trades - EXPERIMENTAL, NOT VALIDATED)"
+perfStrip  = input.bool(true, "SIMPLE mode: show the compact performance strip (WIN RATE | W/L | NET P/L)", group=G_PF)
+perfPanel  = input.bool(false, "Show the detailed PERFORMANCE panel (always in RESEARCH mode)", group=G_PF)
+perfCat    = input.string("HISTORICAL SIMULATION", "Category (never mixed)", options=["HISTORICAL SIMULATION", "FORWARD PAPER (since this script started)", "ACTUAL (recorded by you: not available inside Pine)"], group=G_PF, tooltip="HISTORICAL SIMULATION: reconstructed from the chart's candles with documented conservative assumptions. FORWARD PAPER: only events this script actually observed live since it started (lost on a script reload; copy the alert journal lines to keep them: tools/ledger_cli.py). ACTUAL: only trades YOU record or import from genuine broker records - the indicator cannot know your MT5 results.")
+perfPeriod = input.string("All available", "Period", options=["Today", "Last 7 days", "Last 30 days", "Last 90 days", "All available", "Custom start"], group=G_PF)
+perfStart  = input.time(0, "Custom start (used when Period = Custom start)", group=G_PF)
+simMode    = input.string("Fixed % risk of the simulated balance", "Simulation sizing", options=["Fixed lots", "Fixed % risk of the simulated balance"], group=G_PF)
+simLots    = input.float(0.10, "Fixed lots (mode A)", minval=0.0, step=0.01, group=G_PF)
+simRiskPct = input.float(0.25, "Risk % of the SIMULATED balance at each entry (mode B)", minval=0.01, maxval=5.0, step=0.05, group=G_PF)
+simBal0    = input.float(10000.0, "Initial SIMULATED balance (separate from the balance you type above)", minval=1.0, group=G_PF)
 G_LV = "12 Live monitor / state machine (research defaults, not tuned)"
 tolAtr     = input.float(0.25, "Permitted adverse entry deviation (x ATR AT ARMING, then frozen)", minval=0.0, step=0.05, group=G_LV)
 execWin    = input.int(2, "Maximum signal age in bars (availability is ALSO re-checked on every tick)", minval=2, group=G_LV)
@@ -641,6 +659,15 @@ eligTxt = isUnverified ? "UNVERIFIED" : gateBlocked ? "BLOCKED" : "ELIGIBLE"
 hardBlocked = gateBlocked and not isUnverified
 ctxBlocked = barstate.isrealtime and hardBlocked ? blockTxt : ""
 ctxUnverified = barstate.isrealtime and isUnverified ? blockTxt : ""
+
+// ---------------------------------------------------------------- market availability (reference: src/live/session.py). Pine only runs when data arrives: it cannot count time during a silent feed,
+// so 'stale' is noticed on the next update and no timer-driven behaviour is promised. The weekly closure is an ASSUMED FX/metal-CFD schedule (Fri 17:00 -> Sun 17:00 New York): UNVERIFIED for FXCM / IG.
+nowNyDow = dayofweek(timenow, "America/New_York")
+schedClosed = nowNyDow == dayofweek.saturday or (nowNyDow == dayofweek.friday and nowNyMin >= 1020) or (nowNyDow == dayofweek.sunday and nowNyMin < 1020)
+lastBarAgeMs = timenow - (time + timeframe.in_seconds() * 1000)
+staleFeed = not schedClosed and lastBarAgeMs > math.max(3 * timeframe.in_seconds() * 1000, 180000)
+// 0 live, 1 market closed, 2 data stale, 3 timeframe / chart type unsupported
+mktState = not (chart.is_standard and (tfOk15 or tfOk5)) ? 3 : schedClosed ? 1 : staleFeed ? 2 : 0
 
 // ---------------------------------------------------------------- costs and planned size (verified specifications only; costs enter the stop-out loss)
 isXau = str.contains(syminfo.ticker, "XAU")
@@ -682,6 +709,22 @@ f_plan(float entry, float stp) =>
     [ok, lt, loss, why]
 f_profitAtTarget(float entry, float tgt, float lt) =>
     lt * cs * math.abs(tgt - entry) - (lt * (spreadEst + slipEst) * cs + lt * commUsd)
+// SIMULATION sizing (the performance ledger): independent of the account gate and of the balance you type; verified-spec rules still apply to the contract (never an assumed Nasdaq contract)
+f_simPlan(float entry, float stp, float bal) =>
+    float dist = math.abs(entry - stp)
+    bool ok = false
+    float lt = na
+    float r0 = na
+    bool nasUnknown = not (isXau or isEurS) and contractIn <= 0.0
+    if acctCcy == "USD" and not nasUnknown and dist > 0.0 and bal > 0.0
+        perLot = (dist + spreadEst + slipEst) * cs + commUsd
+        float want = simMode == "Fixed lots" ? simLots : simRiskPct / 100.0 * bal / perLot
+        n1 = math.floor((lotMax > 0.0 ? math.min(want, lotMax) : want) / lotStep) * lotStep
+        if n1 >= lotMin and (simMode == "Fixed lots" or n1 * cs * entry / leverageEff <= 0.8 * bal)
+            ok := true
+            lt := n1
+            r0 := n1 * perLot
+    [ok, lt, r0]
 f_legOk(bool arm, float px, float stp) =>
     [pok, pl, pls, pw] = f_plan(px, stp)
     arm and (not (barstate.isrealtime and specsVerified) or pok)
@@ -760,7 +803,7 @@ ST_CANCEL = 13
 ST_NOTRADE = 14
 var array<string> ST_NAMES = array.from("SCANNING", "WATCHING", "PREPARE TO BUY", "PREPARE TO SELL", "WAIT FOR CONFIRMATION", "WAIT FOR ENTRY", "BUY NOW", "SELL NOW", "ENTRY MISSED", "MANAGE TRADE", "EXIT SIGNAL", "TARGET REACHED", "STOP REACHED", "CANCEL SETUP", "NO TRADE")
 // plain-language names used on the chart and in the panel (ST_NAMES stays canonical for the journal line and the Python reference)
-var array<string> DISP = array.from("SCANNING", "WATCHING", "PREPARE LONG", "PREPARE SHORT", "WAIT FOR CLOSE", "WAIT FOR ENTRY", "LONG TRIGGERED", "SHORT TRIGGERED", "ENTRY MISSED", "MONITORING TRADE", "EXIT SIGNAL", "TARGET HIT", "STOP HIT", "CANCELLED", "NO TRADE")
+var array<string> DISP = array.from("SCANNING", "WATCHING", "PREPARE LONG", "PREPARE SHORT", "WAIT FOR CLOSE", "WAIT FOR ENTRY", "LONG TRIGGERED", "SHORT TRIGGERED", "ENTRY MISSED", "MONITORING TRADE", "EXIT SIGNAL", "TARGET HIT", "STOP HIT", "CANCELLED", "NO TRADE", "MARKET CLOSED", "DATA STALE", "TIMEFRAME UNSUPPORTED")
 var array<string> CODES = array.from("A", "B", "C", "D", "E2", "H")
 var array<string> PLAIN = array.from("imbalance-zone pullback", "liquidity-sweep reversal", "volatility-squeeze breakout", "opening-range breakout", "mean-reversion stretch", "inside-bar breakout")
 POSITION_OPEN = "a trade is already being monitored (no pyramiding)"
@@ -783,6 +826,10 @@ varip int t_hold = 0
 varip float t_ref = na
 varip float t_entry = na
 varip int t_entryIdx = 0
+varip string pfF = "|"             // FORWARD PAPER ledger: trades this script actually observed since it started (lost on a reload)
+varip string pfLastUidF = ""
+varip float simBalF = 0.0
+varip int pfSkipF = 0
 varip float t_lo = 1e18
 varip float t_hi = -1e18
 varip string t_first = ""
@@ -791,6 +838,10 @@ varip bool t_amb = false
 
 // committed copies of the position module state, readable BEFORE the position runs (the candidates need them): rolled back every tick like any `var`
 var string posUidC = ""
+var string pfH = "|"                 // HISTORICAL SIMULATION ledger (deterministic: recomputed from the chart's candles on every load)
+var string pfLastUidH = ""
+var float simBalH = na
+var int pfSkipH = 0
 var int posCandC = -1
 var bool posOpenC = false
 var bool posAnyC = false
@@ -800,6 +851,7 @@ type MV
     int prevSt = 0
     int sid = 0
     string uid = ""
+    string brief = ""
     int ep = 0
     int ept = 0
     bool avail = false
@@ -859,6 +911,9 @@ type PV
     bool obs = false
     float lots = na
     float risk = na
+    float exitPx = na
+    float simLots = na
+    float simRisk = na
 
 f_netRR(float entry, float stp, float tgt, int d, float cost) =>
     risk = (entry - stp) * d + cost
@@ -901,10 +956,11 @@ f_avail(int d, float stp, float tgt, float ref, float tol, int trig, float lo, f
     [ok, perm, why]
 
 // ---------------------------------------------------------------- candidate machine (opportunity life only; reference: src/live/state_machine.py)
-f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int pExpiry, int pHold, bool pOkL, float pPxL, float pStL, float pTgL, bool pOkS, float pPxS, float pStS, float pTgS, float pFarL, float pFarS, float pZt, float pZb, string pZk, bool pIsA, string pBlocked, string pUnverified, float pCost, string pIdent, string pHandedUid, bool pPosOpen, string pTrkUid, float pObsLo, float pObsHi, int pObsDir, bool pObserved) =>
+f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int pExpiry, int pHold, bool pOkL, float pPxL, float pStL, float pTgL, bool pOkS, float pPxS, float pStS, float pTgS, float pFarL, float pFarS, float pZt, float pZb, string pZk, bool pIsA, string pBlocked, string pUnverified, float pCost, string pIdent, string pBrief, string pHandedUid, bool pPosOpen, string pTrkUid, float pObsLo, float pObsHi, int pObsDir, bool pObserved) =>
     var int q_st = 0
     var int q_sid = 0
     var string q_uid = ""
+    var string q_brief = ""
     var int q_ept = 0
     var bool q_approved = false
     var int q_term = -1000000
@@ -1046,6 +1102,7 @@ f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int p
             q_enIdx := -1
             q_lo := 1e18
             q_hi := -1e18
+            q_brief := pBrief                                                  // the ORIGINAL reasoning, stored at arming (never rebuilt from later candles)
             q_uid := pIdent + "@" + str.tostring(time) + "@" + (legL and legS ? "X" : legL ? "L" : "S")
             q_dir := 0
             q_trig := -1
@@ -1130,6 +1187,7 @@ f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int p
     r.prevSt := prevSt
     r.sid := q_sid
     r.uid := q_uid
+    r.brief := q_brief
     r.ep := q_ep
     r.ept := q_ept
     r.avail := q_avail
@@ -1170,7 +1228,7 @@ f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int p
     r
 
 // ---------------------------------------------------------------- position module: ONE simulated position, only for a setup that was PRESENTED (reference: src/live/position.py)
-f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, int pEntryIdx, int pTrig, float pStop, float pTgt, int pHold, float pLo, float pHi, bool pObs, float pLots, float pRisk, bool pConf, string pExit, string pExitD, bool pFirstRt, string pTrkUid, string pTFirst, bool pTAmb) =>
+f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, int pEntryIdx, int pTrig, float pStop, float pTgt, int pHold, float pLo, float pHi, bool pObs, float pLots, float pRisk, bool pConf, string pExit, string pExitD, bool pFirstRt, string pTrkUid, string pTFirst, bool pTAmb, float pSimLots, float pSimRisk) =>
     var bool o_on = false
     var int o_cand = -1
     var string o_uid = ""
@@ -1191,6 +1249,9 @@ f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, in
     var bool o_obs = false
     var float o_lots = na
     var float o_risk = na
+    var float o_exitPx = na
+    var float o_simLots = na
+    var float o_simRisk = na
     idx = bar_index
     if pFirstRt and o_on and not o_obs
         o_on := false                                                          // a review-only (history) position is never carried into the live view
@@ -1211,6 +1272,9 @@ f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, in
         o_obs := pObs
         o_lots := pLots
         o_risk := pRisk
+        o_exitPx := na
+        o_simLots := pSimLots                                                  // the SIMULATION size is frozen at entry (never recalculated from a later balance)
+        o_simRisk := pSimRisk
         o_amb := false
         o_st := ST_MANAGE
         o_term := -1000000
@@ -1225,18 +1289,22 @@ f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, in
                 o_st := ST_STOP
                 o_term := idx
                 o_amb := pTAmb
+                o_exitPx := o_stop
                 o_why := pTAmb ? "stop touched (target also touched in the same candle after the entry: stop assumed first)" : "stop touched"
             else if pTFirst == "target"
                 o_st := ST_TARGET
                 o_term := idx
+                o_exitPx := o_tgt
                 o_why := "target touched"
             else if pConf and o_hold > 0 and idx - o_entryIdx >= o_hold
                 o_st := ST_EXIT
                 o_term := idx
+                o_exitPx := close
                 o_why := "time exit"
             else if pConf and (o_cand == 3 ? pExitD : pExit) != ""
                 o_st := ST_EXIT
                 o_term := idx
+                o_exitPx := close
                 o_why := o_cand == 3 ? pExitD : pExit
         else if idx == o_trig and o_kind != "MKT"
             o_tbl := math.min(o_tbl, low)
@@ -1244,6 +1312,7 @@ f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, in
         else if idx == o_trig + 1 and o_kind != "MKT" and (o_dir > 0 ? o_tbl <= o_stop : o_tbh >= o_stop)
             o_st := ST_STOP
             o_term := o_trig
+            o_exitPx := o_stop
             o_why := "stop touched in the trigger candle (conservative)"
         else
             stopHit = o_dir > 0 ? low <= o_stop : high >= o_stop
@@ -1252,18 +1321,22 @@ f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, in
                 o_st := ST_STOP
                 o_term := idx
                 o_amb := tgtHit
+                o_exitPx := idx > o_entryIdx ? (o_dir > 0 ? math.min(o_stop, open) : math.max(o_stop, open)) : o_stop      // a candle that OPENS beyond the stop fills at the open
                 o_why := tgtHit ? "stop touched (target also touched in the same candle: stop assumed first)" : "stop touched"
             else if tgtHit
                 o_st := ST_TARGET
                 o_term := idx
+                o_exitPx := o_tgt
                 o_why := "target touched"
             else if pConf and o_hold > 0 and idx - o_entryIdx >= o_hold
                 o_st := ST_EXIT
                 o_term := idx
+                o_exitPx := close
                 o_why := "time exit"
             else if pConf and (o_cand == 3 ? pExitD : pExit) != ""
                 o_st := ST_EXIT
                 o_term := idx
+                o_exitPx := close
                 o_why := o_cand == 3 ? pExitD : pExit
     PV v = PV.new()
     v.on := o_on
@@ -1286,6 +1359,9 @@ f_pos(bool pAdopt, int pI, string pUid, int pDir, string pKind, float pEntry, in
     v.obs := o_obs
     v.lots := o_lots
     v.risk := o_risk
+    v.exitPx := o_exitPx
+    v.simLots := o_simLots
+    v.simRisk := o_simRisk
     v
 
 // predefined clock exits (research rules): end-of-day flat for every candidate, opening-range window end for D
@@ -1313,12 +1389,12 @@ handedUid = posAnyC ? posUidC : (tentOn ? t_uid : "")
 posOpenT = posOpenC or (tentOn and t_first == "")
 f_ident(string code) =>
     syminfo.tickerid + "@" + code + "@" + str.tostring(tfMin, "#") + "m"
-MV mA = f_mach(confirmed, lw_A, lp_A, ln_A, sA.armL or sA.armS, sA.kind, sA.expiry, sA.hold, f_legOk(sA.armL, sA.pxL, sA.stopL), sA.pxL, sA.stopL, sA.tgtL, f_legOk(sA.armS, sA.pxS, sA.stopS), sA.pxS, sA.stopS, sA.tgtS, sA.armL ? sA.zBot : float(na), sA.armS ? sA.zTop : float(na), sA.zTop, sA.zBot, sA.zKind, true, ctxBlocked, ctxUnverified, estCost, f_ident("A"), handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
-MV mB = f_mach(confirmed, lw_B, lp_B, ln_B, sB.armL or sB.armS, sB.kind, sB.expiry, sB.hold, f_legOk(sB.armL, sB.pxL, sB.stopL), sB.pxL, sB.stopL, sB.tgtL, f_legOk(sB.armS, sB.pxS, sB.stopS), sB.pxS, sB.stopS, sB.tgtS, float(na), float(na), sB.zTop, sB.zBot, sB.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("B"), handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
-MV mC = f_mach(confirmed, lw_C, lp_C, ln_C, sC.armL or sC.armS, sC.kind, sC.expiry, sC.hold, f_legOk(sC.armL, sC.pxL, sC.stopL), sC.pxL, sC.stopL, sC.tgtL, f_legOk(sC.armS, sC.pxS, sC.stopS), sC.pxS, sC.stopS, sC.tgtS, float(na), float(na), sC.zTop, sC.zBot, sC.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("C"), handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
-MV mD = f_mach(confirmed, lw_D, lp_D, ln_D, sD.armL or sD.armS, sD.kind, sD.expiry, sD.hold, f_legOk(sD.armL, sD.pxL, sD.stopL), sD.pxL, sD.stopL, sD.tgtL, f_legOk(sD.armS, sD.pxS, sD.stopS), sD.pxS, sD.stopS, sD.tgtS, float(na), float(na), sD.zTop, sD.zBot, sD.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("D"), handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
-MV mE = f_mach(confirmed, lw_E, lp_E, ln_E, sE.armL or sE.armS, sE.kind, sE.expiry, sE.hold, f_legOk(sE.armL, sE.pxL, sE.stopL), sE.pxL, sE.stopL, sE.tgtL, f_legOk(sE.armS, sE.pxS, sE.stopS), sE.pxS, sE.stopS, sE.tgtS, float(na), float(na), sE.zTop, sE.zBot, sE.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("E2"), handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
-MV mH = f_mach(confirmed, lw_H, lp_H, ln_H, sH.armL or sH.armS, sH.kind, sH.expiry, sH.hold, f_legOk(sH.armL, sH.pxL, sH.stopL), sH.pxL, sH.stopL, sH.tgtL, f_legOk(sH.armS, sH.pxS, sH.stopS), sH.pxS, sH.stopS, sH.tgtS, float(na), float(na), sH.zTop, sH.zBot, sH.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("H"), handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
+MV mA = f_mach(confirmed, lw_A, lp_A, ln_A, sA.armL or sA.armS, sA.kind, sA.expiry, sA.hold, f_legOk(sA.armL, sA.pxL, sA.stopL), sA.pxL, sA.stopL, sA.tgtL, f_legOk(sA.armS, sA.pxS, sA.stopS), sA.pxS, sA.stopS, sA.tgtS, sA.armL ? sA.zBot : float(na), sA.armS ? sA.zTop : float(na), sA.zTop, sA.zBot, sA.zKind, true, ctxBlocked, ctxUnverified, estCost, f_ident("A"), sA.brief, handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
+MV mB = f_mach(confirmed, lw_B, lp_B, ln_B, sB.armL or sB.armS, sB.kind, sB.expiry, sB.hold, f_legOk(sB.armL, sB.pxL, sB.stopL), sB.pxL, sB.stopL, sB.tgtL, f_legOk(sB.armS, sB.pxS, sB.stopS), sB.pxS, sB.stopS, sB.tgtS, float(na), float(na), sB.zTop, sB.zBot, sB.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("B"), sB.brief, handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
+MV mC = f_mach(confirmed, lw_C, lp_C, ln_C, sC.armL or sC.armS, sC.kind, sC.expiry, sC.hold, f_legOk(sC.armL, sC.pxL, sC.stopL), sC.pxL, sC.stopL, sC.tgtL, f_legOk(sC.armS, sC.pxS, sC.stopS), sC.pxS, sC.stopS, sC.tgtS, float(na), float(na), sC.zTop, sC.zBot, sC.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("C"), sC.brief, handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
+MV mD = f_mach(confirmed, lw_D, lp_D, ln_D, sD.armL or sD.armS, sD.kind, sD.expiry, sD.hold, f_legOk(sD.armL, sD.pxL, sD.stopL), sD.pxL, sD.stopL, sD.tgtL, f_legOk(sD.armS, sD.pxS, sD.stopS), sD.pxS, sD.stopS, sD.tgtS, float(na), float(na), sD.zTop, sD.zBot, sD.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("D"), sD.brief, handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
+MV mE = f_mach(confirmed, lw_E, lp_E, ln_E, sE.armL or sE.armS, sE.kind, sE.expiry, sE.hold, f_legOk(sE.armL, sE.pxL, sE.stopL), sE.pxL, sE.stopL, sE.tgtL, f_legOk(sE.armS, sE.pxS, sE.stopS), sE.pxS, sE.stopS, sE.tgtS, float(na), float(na), sE.zTop, sE.zBot, sE.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("E2"), sE.brief, handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
+MV mH = f_mach(confirmed, lw_H, lp_H, ln_H, sH.armL or sH.armS, sH.kind, sH.expiry, sH.hold, f_legOk(sH.armL, sH.pxL, sH.stopL), sH.pxL, sH.stopL, sH.tgtL, f_legOk(sH.armS, sH.pxS, sH.stopS), sH.pxS, sH.stopS, sH.tgtS, float(na), float(na), sH.zTop, sH.zBot, sH.zKind, false, ctxBlocked, ctxUnverified, estCost, f_ident("H"), sH.brief, handedUid, posOpenT, t_uid, t_lo, t_hi, t_d, isRtT)
 array<MV> mvs = array.new<MV>()
 mvs.push(mA)
 mvs.push(mB)
@@ -1407,7 +1483,38 @@ adHold = adoptLive ? t_hold : ad.hold
 adLo = adoptLive ? t_lo : ad.lo
 adHi = adoptLive ? t_hi : ad.hi
 firstRt = barstate.isrealtime and not barstate.isrealtime[1]
-PV pv = f_pos(adoptLive or adoptHist, adI, adUid, adDir, adKind, adEntry, adEntryIdx, adTrig, adStop, adTgt, adHold, adLo, adHi, isRtT, adoptLive ? a_plLots : float(na), adoptLive ? a_plLoss : float(na), confirmed, exitAll, exitD, firstRt, t_uid, t_first, t_amb)
+[sOk, sLots, sRisk0] = f_simPlan(adEntry, adStop, adoptLive ? simBalF : simBalH)
+PV pv = f_pos(adoptLive or adoptHist, adI, adUid, adDir, adKind, adEntry, adEntryIdx, adTrig, adStop, adTgt, adHold, adLo, adHi, isRtT, adoptLive ? a_plLots : float(na), adoptLive ? a_plLoss : float(na), confirmed, exitAll, exitD, firstRt, t_uid, t_first, t_amb, sOk ? sLots : float(na), sOk ? sRisk0 : float(na))
+// ==== EVENT LEDGER (varip) BEGIN - performance ledger: a trade is recorded ONCE per setup identity and category, only from a CLOSED simulated position with a frozen size
+if barstate.isfirst
+    simBalH := simBal0
+    simBalF := simBal0
+bool closedNow = pv.on and pv.st != ST_MANAGE and not na(pv.exitPx) and pv.exitPx > 0.0
+if closedNow
+    bool fwdT = pv.obs
+    if pv.uid != (fwdT ? pfLastUidF : pfLastUidH)
+        if na(pv.simLots)
+            if fwdT
+                pfSkipF += 1
+                pfLastUidF := pv.uid
+            else
+                pfSkipH += 1
+                pfLastUidH := pv.uid
+        else
+            grossT = pv.dir * (pv.exitPx - pv.entry) * pv.simLots * cs
+            costsT = pv.simLots * (spreadEst + slipEst) * cs + pv.simLots * commUsd
+            netT = grossT - costsT
+            rT = pv.simRisk > 0.0 ? netT / pv.simRisk : 0.0
+            rec = str.tostring(time) + ";" + str.tostring(netT) + ";" + str.tostring(rT) + ";" + str.tostring(costsT) + "|"
+            if fwdT
+                pfF := pfF + rec
+                pfLastUidF := pv.uid
+                simBalF += netT
+            else
+                pfH := pfH + rec
+                pfLastUidH := pv.uid
+                simBalH += netT
+// ==== EVENT LEDGER (varip) END
 // E2 cooldown restarts at the (simulated) exit of an E2 position, as in the Python strategy (last signal OR observed exit)
 if pv.on and pv.st != ST_MANAGE and pv.termIdx == bar_index and pv.cand == 4
     if pv.dir > 0
@@ -1554,10 +1661,10 @@ f_refdn(int i) =>
     i >= 0 and i <= 5 ? refDnN.get(i) : ""
 
 // ===================================================================================================================
-// INDICATOR USER INTERFACE v3 (EXPERIMENTAL): ONE compact panel is the source of truth and shows only what the CURRENT state needs; the chart shows only the current selected
-// opportunity or monitored position, every object named. Colour language: BLUE = entry reference, RED = stop / bearish, GREEN = target / bullish, AMBER = preparation, pending
-// conditions and warnings, GRAY = context, neutral panel background. Signals exist ONLY on confirmed bars; LONG / SHORT TRIGGERED describe a price interaction with a
-// pre-established level (or a confirmed candle close), NEVER a broker fill.
+// INDICATOR USER INTERFACE v4 (EXPERIMENTAL): ONE narrow panel is the source of truth and shows only what the CURRENT state needs; the chart shows only the current selected opportunity or
+// monitored trade, every object named. Colour language: BLUE = entry, RED = stop / bearish, GREEN = target / bullish, AMBER = preparation, pending conditions and warnings, GRAY = context;
+// neutral translucent background from the chart's own colours (light and dark themes). Signals exist ONLY on confirmed bars; LONG / SHORT TRIGGERED describe a price interaction with a
+// pre-established level (or a confirmed candle close), NEVER a broker fill. Pine updates only when data arrives: nothing here is timer-driven.
 // ===================================================================================================================
 G_VIS = "0b Panel and chart"
 showDash   = input.bool(true, "Show the panel", group=G_VIS)
@@ -1569,7 +1676,7 @@ showZones  = input.bool(true, "Chart: show the zone box for imbalance / squeeze 
 showFlag   = input.bool(false, "Chart: repeat the status as a flag above the latest candle (off: the panel is the status)", group=G_VIS)
 showHist   = input.bool(false, "Chart: mark HISTORICAL armed setups (off by default; RESEARCH mode always shows its classic labels)", group=G_VIS)
 maxHist    = input.int(120, "RESEARCH: keep at most this many historical labels / boxes (the persistent objects must never be garbage-collected)", minval=10, maxval=300, group=G_VIS)
-G_AL = "13 Notifications (preferences are applied when an alert is CREATED - delete and recreate alerts after changing them)"
+G_AL = "13 Notifications (the ONE production alert: condition 'Any alert() function call'; preferences are applied when an alert is CREATED)"
 nWatch     = input.bool(true, "WATCHING", group=G_AL)
 nPrep      = input.bool(true, "PREPARE LONG / SHORT, WAIT FOR CLOSE and WITHDRAWN warnings", group=G_AL)
 nWaitEntry = input.bool(true, "WAIT FOR ENTRY (a confirmed pending level exists)", group=G_AL)
@@ -1593,7 +1700,7 @@ f_stColor(int s) =>
 f_zoneName(string zk, int d) =>
     zk == "FVG" ? (d > 0 ? "BULLISH FVG" : "BEARISH FVG") : zk == "OB+FVG" ? (d > 0 ? "BULLISH ORDER BLOCK + FVG" : "BEARISH ORDER BLOCK + FVG") : "SQUEEZE BOX"
 f_candName(int i) =>
-    isResearch ? CODES.get(i) + " " + PLAIN.get(i) : PLAIN.get(i)
+    isResearch ? f_code(i) + " " + f_plainN(i) : f_plainN(i)
 f_barsLeftPending(MV m) =>
     math.max(0, m.born + m.expiry - bar_index)
 f_barsLeftWindow(MV m) =>
@@ -1602,7 +1709,9 @@ f_barsLeftWindow(MV m) =>
 f_why(int ci, int s, int d) =>
     string t = ""
     nearHi = not na(bHi) and (na(bLo) or math.abs(close - bHi) <= math.abs(close - bLo))
-    if ci == 0
+    if (s == ST_WAITENTRY or s == ST_BUY or s == ST_SELL) and f_mv(ci).brief != ""
+        t := f_mv(ci).brief                                                    // the ORIGINAL reasoning stored when the setup was armed
+    else if ci == 0
         t := s == ST_WAITCONF ? (aSideLv >= 0 ? "A bullish" : "A bearish") + " imbalance (FVG) is forming on the open candle; it counts only if the candle closes with the gap intact." : s == ST_WAITENTRY ? "Confirmed imbalance zone. Waiting for price to return to the entry level." : "Price returned into the confirmed imbalance zone."
     else if ci == 1
         t := s == ST_WATCH ? "Watching " + (nearHi ? bUpN : bDnN) + " (" + f_px(nearHi ? bHi : bLo) + ") for a possible sweep." : s == ST_PREP_BUY or s == ST_PREP_SELL ? (d < 0 ? "Buy-side liquidity swept above " + bUpN + "." : "Sell-side liquidity swept below " + bDnN + ".") + " Waiting for " + (d < 0 ? "bearish" : "bullish") + " structure confirmation." : s == ST_WAITCONF ? "A sweep or structure shift is visible on the open candle; it counts only if the candle closes that way." : "Sweep and structure shift confirmed at the candle close."
@@ -1641,10 +1750,22 @@ f_headline(int s, bool hasF, string why0) =>
     else
         t := vWhy
     t
+f_money(float x) =>
+    na(x) ? "-" : (x < 0 ? "-$" : "+$") + str.tostring(math.abs(x), "#.00")
+// the entry used for sizing is the CURRENT executable-price estimate for an available entry (never an outdated reference); a single pending leg uses its level
+f_sizeEntry() =>
+    dState == ST_BUY or dState == ST_SELL ? close : dState == ST_WAITENTRY ? (fmv.oL ? fmv.xL : fmv.xS) : vEntry
 f_riskTxt() =>
-    [pok, pl, pls, pw] = f_plan(vDir != 0 and not na(vEntry) ? vEntry : vRef, vStop)
-    base = "budget $" + str.tostring(allowedRisk, "#.00")
-    (vDir != 0 and pok) ? base + ", size " + str.tostring(pl, "#.00") + " lots, loss at stop about $" + str.tostring(pls, "#.00") + " incl. costs (gaps can exceed it)" : base + " (" + (vDir != 0 ? pw : "size set when a level triggers") + ")"
+    [pok, pl, pls, pw] = f_plan(f_sizeEntry(), vStop)
+    string t = ""
+    twoSided = dState == ST_WAITENTRY and fmv.oL and fmv.oS
+    if twoSided
+        t := "size is set when a direction triggers"
+    else if not pok
+        t := "budget $" + str.tostring(allowedRisk, "#.00") + " - size not shown: " + pw
+    else
+        t := str.tostring(pl, "#.00") + " lots - loss at stop about $" + str.tostring(pls, "#.00") + " (" + str.tostring(pls / curBal * 100.0, "#.##") + "% of the typed balance), profit at target about $" + str.tostring(f_profitAtTarget(f_sizeEntry(), vTgt, pl), "#.00") + ". Estimate only: gaps and slippage can exceed it."
+    t
 f_rrTxt() =>
     string t = ""
     if vDir != 0
@@ -1671,7 +1792,8 @@ f_entryTxt() =>
 f_levelsTxt() =>
     dState == ST_WAITENTRY ? "ENTRY " + f_entryTxt() + " | STOP " + f_pair(1) + " | TARGET " + f_pair(2) : vDir != 0 ? "ENTRY " + f_entryTxt() + " | STOP " + f_px(vStop) + " | TARGET " + f_px(vTgt) : ""
 
-// ---------------------------------------------------------------- chart objects: created ONCE, moved on the last bar, never garbage-collected by history
+
+// ---------------------------------------------------------------- chart objects: created ONCE, moved on the last bar (never garbage-collected by history, nothing unnamed)
 // lines/labels 0-2 = first leg ENTRY/STOP/TARGET, 3-5 = second leg (H's opposite stop order), 6 = named trigger / reference level (up), 7 = (down), 8 = INVALIDATION
 var array<line> fl = array.new<line>()
 var array<label> fll = array.new<label>()
@@ -1682,11 +1804,12 @@ if barstate.isfirst
 var label stLbl = label.new(bar_index, close, "", style = label.style_label_down, color = color.new(color.gray, 100), textcolor = color.new(color.gray, 100), size = size.normal)
 var label zLbl = label.new(bar_index, close, "", style = label.style_label_left, color = color.new(color.gray, 100), textcolor = color.new(color.gray, 100), size = size.small)
 var box zBox = box.new(bar_index, close, bar_index, close, border_color = color.new(color.gray, 100), bgcolor = color.new(color.gray, 100))
-f_setLine(int k, int x1, float y, color c, string txt) =>
+// dy nudges a label away from its neighbour so ENTRY / STOP labels never sit on top of each other when the levels are close
+f_setLine(int k, int x1, float y, color c, string txt, float dy) =>
     line.set_xy1(fl.get(k), x1, y)
     line.set_xy2(fl.get(k), bar_index + 2, y)
     line.set_color(fl.get(k), c)
-    label.set_xy(fll.get(k), bar_index + 2, y)
+    label.set_xy(fll.get(k), bar_index + 2, y + dy)
     label.set_text(fll.get(k), txt)
     label.set_color(fll.get(k), color.new(c, 20))
     label.set_textcolor(fll.get(k), color.white)
@@ -1705,46 +1828,54 @@ f_hide() =>
     box.set_border_color(zBox, color.new(color.gray, 100))
     box.set_bgcolor(zBox, color.new(color.gray, 100))
 dShow = DISP.get(dState)
+uiState = mktState == 3 ? 17 : mktState == 1 ? 15 : mktState == 2 ? 16 : dState
+liveUi = mktState == 0
 if barstate.islast
     f_hide()
     isEarly = dState >= ST_WATCH and dState <= ST_WAITCONF
     isPend = dState == ST_WAITENTRY
     isAvailEntry = (dState == ST_BUY or dState == ST_SELL) and dAvail
     isMon = dState == ST_MANAGE
-    if showFlag and dState != ST_SCAN
+    if showFlag and liveUi and dState != ST_SCAN
         label.set_xy(stLbl, bar_index, high)
         label.set_text(stLbl, dShow + (hasFocus and not isSimple ? "\n" + f_candName(dFocus) : ""))
         label.set_color(stLbl, color.new(f_stColor(dState), 15))
         label.set_textcolor(stLbl, color.white)
-    // named levels of the CURRENT opportunity / monitored trade only. An unavailable, missed or cancelled entry shows NO actionable level.
-    if showLevels and hasFocus and (isPend or isAvailEntry or isMon)
+    // named levels of the CURRENT opportunity / monitored trade only. An unavailable, missed or cancelled entry shows NO actionable level; while the market is closed / stale / unsupported nothing is drawn.
+    if liveUi and showLevels and hasFocus and (isPend or isAvailEntry or isMon)
+        sep = 0.2 * atr14
         if isPend
-            if fmv.oL
-                f_setLine(0, fmv.born, fmv.xL, color.blue, "ENTRY " + f_px(fmv.xL) + " (" + f_kindTxt(fmv.kind, 1) + ")")
-                f_setLine(1, fmv.born, fmv.sL, color.red, "STOP " + f_px(fmv.sL))
-                f_setLine(2, fmv.born, fmv.gL, color.green, "TARGET " + f_px(fmv.gL))
-            if fmv.oS
-                f_setLine(3, fmv.born, fmv.xS, color.blue, "ENTRY " + f_px(fmv.xS) + " (" + f_kindTxt(fmv.kind, -1) + ")")
-                f_setLine(4, fmv.born, fmv.sS, color.red, "STOP " + f_px(fmv.sS))
-                f_setLine(5, fmv.born, fmv.gS, color.green, "TARGET " + f_px(fmv.gS))
-            if not na(fmv.farL) and fmv.oL
-                f_setLine(8, fmv.born, fmv.farL, color.new(color.red, 40), "INVALIDATION " + f_px(fmv.farL) + " (close below)")
-            if not na(fmv.farS) and fmv.oS
-                f_setLine(8, fmv.born, fmv.farS, color.new(color.red, 40), "INVALIDATION " + f_px(fmv.farS) + " (close above)")
+            twoSided = fmv.oL and fmv.oS
+            if twoSided and isSimple                                           // SIMPLE: only the two clearly separated trigger levels; the full geometry appears after a direction triggers
+                f_setLine(0, fmv.born, fmv.xL, color.blue, "BUY TRIGGER " + f_px(fmv.xL), 0.0)
+                f_setLine(3, fmv.born, fmv.xS, color.blue, "SELL TRIGGER " + f_px(fmv.xS), 0.0)
+            else
+                if fmv.oL
+                    f_setLine(0, fmv.born, fmv.xL, color.blue, "ENTRY " + f_px(fmv.xL) + " (" + f_kindTxt(fmv.kind, 1) + ")", sep)
+                    f_setLine(1, fmv.born, fmv.sL, color.red, "STOP " + f_px(fmv.sL), -sep)
+                    f_setLine(2, fmv.born, fmv.gL, color.green, "TARGET " + f_px(fmv.gL), 0.0)
+                if fmv.oS
+                    f_setLine(3, fmv.born, fmv.xS, color.blue, "ENTRY " + f_px(fmv.xS) + " (" + f_kindTxt(fmv.kind, -1) + ")", -sep)
+                    f_setLine(4, fmv.born, fmv.sS, color.red, "STOP " + f_px(fmv.sS), sep)
+                    f_setLine(5, fmv.born, fmv.gS, color.green, "TARGET " + f_px(fmv.gS), 0.0)
+            if not na(fmv.farL) and fmv.oL and not isSimple
+                f_setLine(8, fmv.born, fmv.farL, color.new(color.red, 40), "INVALIDATION " + f_px(fmv.farL) + " (close below)", 0.0)
+            if not na(fmv.farS) and fmv.oS and not isSimple
+                f_setLine(8, fmv.born, fmv.farS, color.new(color.red, 40), "INVALIDATION " + f_px(fmv.farS) + " (close above)", 0.0)
         else
-            f_setLine(0, vBorn, vRef, color.blue, isMon ? "ENTRY " + f_px(vEntry) + " (simulated)" : "ENTRY " + f_px(vRef) + " (ref, max " + f_px(vRef + vDir * fmv.tol) + ")")
-            f_setLine(1, vBorn, vStop, color.red, "STOP " + f_px(vStop))
-            f_setLine(2, vBorn, vTgt, color.green, "TARGET " + f_px(vTgt))
+            f_setLine(0, vBorn, vRef, color.blue, isMon ? "ENTRY " + f_px(vEntry) + " (simulated)" : "ENTRY " + f_px(vRef) + " (max " + f_px(vRef + vDir * fmv.tol) + ")", vDir * sep)
+            f_setLine(1, vBorn, vStop, color.red, "STOP " + f_px(vStop), -vDir * sep)
+            f_setLine(2, vBorn, vTgt, color.green, "TARGET " + f_px(vTgt), 0.0)
     // named trigger / reference level while the focus candidate is still forming (dotted = DEVELOPING; entry / stop / target above are FROZEN)
-    if showRefs and hasFocus and isEarly
+    if liveUi and showRefs and hasFocus and isEarly
         ru = f_refu(dFocus)
         rd = f_refd(dFocus)
         if not na(ru)
-            f_setLine(6, bar_index - 15, ru, dFocus == 4 ? color.gray : color.orange, (dFocus == 4 ? "" : "WATCH TRIGGER: ") + f_refun(dFocus) + " " + f_px(ru) + " (developing)")
+            f_setLine(6, bar_index - 15, ru, dFocus == 4 ? color.gray : color.orange, (dFocus == 4 ? "" : "WATCH LEVEL: ") + f_refun(dFocus) + " " + f_px(ru) + " (developing)", 0.0)
         if not na(rd)
-            f_setLine(7, bar_index - 15, rd, color.orange, "WATCH TRIGGER: " + f_refdn(dFocus) + " " + f_px(rd) + " (developing)")
+            f_setLine(7, bar_index - 15, rd, color.orange, "WATCH LEVEL: " + f_refdn(dFocus) + " " + f_px(rd) + " (developing)", 0.0)
     // zone box (imbalance zone / order block / squeeze box): STANDARD and RESEARCH
-    if showZones and not isSimple and hasFocus and (dFocus == 0 or dFocus == 2) and (isEarly or isPend or isAvailEntry)
+    if liveUi and showZones and not isSimple and hasFocus and (dFocus == 0 or dFocus == 2) and (isEarly or isPend or isAvailEntry)
         zt = isEarly ? f_refu(dFocus) : fmv.zT
         zb = isEarly ? f_refd(dFocus) : fmv.zB
         if not na(zt) and not na(zb)
@@ -2004,110 +2135,208 @@ if isRt and rqEv.size() > 0
         alert(msg, alert.freq_all)
 // ==== EVENT LEDGER (varip) END
 
-// ---------------------------------------------------------------- the panel (source of truth): only the rows the CURRENT state needs
+// ---------------------------------------------------------------- the panel (source of truth): one narrow column, only the rows the CURRENT state needs
 panelPosC = panelPos == "Top left" ? position.top_left : panelPos == "Bottom right" ? position.bottom_right : panelPos == "Bottom left" ? position.bottom_left : position.top_right
 pSize = panelSize == "Tiny" ? size.tiny : panelSize == "Normal" ? size.normal : size.small
-var table pnl = table.new(panelPosC, 2, 14, border_width = 1, frame_color = color.new(color.gray, 55), frame_width = 1)
+pSizeS = panelSize == "Normal" ? size.small : size.tiny
+pSizeBig = panelSize == "Tiny" ? size.normal : panelSize == "Normal" ? size.huge : size.large
+wrapW = panelSize == "Tiny" ? 30 : panelSize == "Normal" ? 38 : 34
+panelBg = color.new(chart.fg_color, 90)
+subCol = color.new(chart.fg_color, 35)
+txtCol = chart.fg_color
+var table pnl = table.new(panelPosC, 1, 14, border_width = 1, frame_color = color.new(chart.fg_color, 82), frame_width = 1)
+var table perfT = table.new(position.middle_left, 1, 8, border_width = 1, frame_color = color.new(chart.fg_color, 82), frame_width = 1)
 var table resT = table.new(position.bottom_left, 2, 17, border_width = 1, frame_color = color.gray, frame_width = 1)
+f_wrap(string t, int w) =>
+    words = str.split(t, " ")
+    string out = ""
+    string ln = ""
+    for k = 0 to words.size() - 1
+        wd = words.get(k)
+        if str.length(ln) + str.length(wd) + 1 > w and ln != ""
+            out := out == "" ? ln : out + "\n" + ln
+            ln := wd
+        else
+            ln := ln == "" ? wd : ln + " " + wd
+    out == "" ? ln : out + "\n" + ln
+f_put(table t, int r, string txt, color c, color bg, string sz) =>
+    if r < 14
+        table.cell(t, 0, r, txt, text_color = c, bgcolor = bg, text_halign = text.align_left, text_size = sz)
+    0
 f_arrow(int b) =>
     b > 0 ? "▲ up" : b < 0 ? "▼ down" : "– neutral"
 f_row(table t, int r, string a, string b, color c) =>
     table.cell(t, 0, r, a, text_color = color.new(color.gray, 20), bgcolor = color.new(color.gray, 84), text_halign = text.align_left, text_size = pSize)
     table.cell(t, 1, r, b, text_color = c, bgcolor = color.new(color.gray, 90), text_halign = text.align_left, text_size = pSize)
-f_rowS(table t, int r, string a, string b, color c) =>
-    table.cell(t, 0, r, a, text_color = color.new(color.gray, 20), bgcolor = color.new(color.gray, 84), text_halign = text.align_left, text_size = pSize)
-    table.cell(t, 1, r, b, text_color = color.white, bgcolor = color.new(c, 15), text_halign = text.align_left, text_size = pSize == size.tiny ? size.small : size.normal)
+// performance metrics over the trades of ONE category (ledger string "|exitMs;net;R;costs|..."): definitions in src/live/performance.py and docs/APEX_PERFORMANCE_DEFINITIONS.md
+f_perf(string led, int fromMs) =>
+    arr = str.split(led, "|")
+    int n = 0
+    int wins = 0
+    int losses = 0
+    float gp = 0.0
+    float gl = 0.0
+    float costs = 0.0
+    float eq = 0.0
+    float peak = 0.0
+    float dd = 0.0
+    float sumR = 0.0
+    int cw = 0
+    int cl = 0
+    int bw = 0
+    int bl = 0
+    for k = 0 to arr.size() - 1
+        rec = arr.get(k)
+        if rec != ""
+            f = str.split(rec, ";")
+            if f.size() >= 4 and int(str.tonumber(f.get(0))) >= fromMs
+                net = str.tonumber(f.get(1))
+                n += 1
+                sumR += str.tonumber(f.get(2))
+                costs += str.tonumber(f.get(3))
+                eq += net
+                peak := math.max(peak, eq)
+                dd := math.max(dd, peak - eq)
+                if net > 0.005
+                    wins += 1
+                    gp += net
+                    cw += 1
+                    cl := 0
+                else if net < -0.005
+                    losses += 1
+                    gl += net
+                    cl += 1
+                    cw := 0
+                else
+                    cw := 0
+                    cl := 0
+                bw := math.max(bw, cw)
+                bl := math.max(bl, cl)
+    [n, wins, losses, gp, gl, costs, dd, bw, bl, sumR]
+sessStartTs = timestamp("America/New_York", year(timenow, "America/New_York"), month(timenow, "America/New_York"), dayofmonth(timenow, "America/New_York"), 17, 0, 0) - (nowNyMin < 1020 ? 86400000 : 0)
+perfFrom = perfPeriod == "Today" ? sessStartTs : perfPeriod == "Last 7 days" ? timenow - 7 * 86400000 : perfPeriod == "Last 30 days" ? timenow - 30 * 86400000 : perfPeriod == "Last 90 days" ? timenow - 90 * 86400000 : perfPeriod == "Custom start" ? perfStart : 0
+isFwdCat = str.startswith(perfCat, "FORWARD")
+isActCat = str.startswith(perfCat, "ACTUAL")
+perfLed = isActCat ? "|" : isFwdCat ? pfF : pfH
+catShort = isActCat ? "ACTUAL" : isFwdCat ? "FORWARD PAPER" : "HISTORICAL SIM"
+periodShort = perfPeriod == "Today" ? "today" : perfPeriod == "Last 7 days" ? "7d" : perfPeriod == "Last 30 days" ? "30d" : perfPeriod == "Last 90 days" ? "90d" : perfPeriod == "Custom start" ? "custom" : "all"
 riskDataTxt = isUnverified ? blockTxt : (na(stampAgeH) ? "never stamped" : "stamped " + str.tostring(stampAgeH, "#.0") + " h ago") + " - " + (gateBlocked ? blockTxt : eligTxt)
-riskDataCol = isUnverified ? color.orange : gateBlocked ? color.red : color.gray
+riskDataCol = isUnverified ? color.orange : gateBlocked ? color.red : subCol
+roleTxt = tfSec == 900 ? "15m canonical" : tfSec == 300 ? "5m D-only instance" : "unsupported timeframe"
 if barstate.islast and showDash
+    table.clear(pnl, 0, 0, 0, 13)
+    table.clear(perfT, 0, 0, 0, 7)
+    table.clear(resT, 0, 0, 1, 16)
+    [pfN, pfW, pfL, pfGp, pfGl, pfCost, pfDd, pfBw, pfBl, pfSumR] = f_perf(perfLed, perfFrom)
     int r = 0
-    f_row(pnl, r, "APEX", "experimental - not validated", color.gray)
+    f_put(pnl, r, "APEX  ·  EXPERIMENTAL" + (isSimple ? "" : "  ·  " + roleTxt), subCol, panelBg, pSizeS)
     r += 1
-    f_rowS(pnl, r, "STATUS", dShow + (hasFocus and not isSimple and dState != ST_MANAGE and not dPos ? " - " + f_candName(dFocus) : ""), f_stColor(dState))
+    sCol = uiState >= 15 ? color.gray : f_stColor(dState)
+    f_put(pnl, r, DISP.get(uiState), color.white, color.new(sCol, 12), pSizeBig)
     r += 1
     isEarlyP = dState >= ST_WATCH and dState <= ST_WAITCONF
     isPendP = dState == ST_WAITENTRY
     isTrigP = dState == ST_BUY or dState == ST_SELL
     isMonP = dState == ST_MANAGE
-    if dState == ST_SCAN
-        f_row(pnl, r, "WHY", "No setup is forming.", color.gray)
+    twoSidedP = isPendP and fmv.oL and fmv.oS
+    if mktState != 0
+        f_put(pnl, r, f_wrap(mktState == 1 ? "Scheduled weekly closure (assumed FX/CFD schedule, unverified). Nothing is monitored; the market reopens around Sunday 17:00 New York." : mktState == 2 ? "No new data for " + str.tostring(math.round(lastBarAgeMs / 60000.0)) + " min while the market should be open. Pine updates only when data arrives; nothing here is timer-driven." : "Use 15m standard candles (H, E2, C, B, A) or 5m (D). Other timeframes and chart types are not supported.", wrapW), txtCol, panelBg, pSize)
         r += 1
-        f_row(pnl, r, "RISK DATA", riskDataTxt, riskDataCol)
+        if isResearch
+            f_put(pnl, r, f_wrap("Last state (historical review, not a current instruction): " + DISP.get(dState), wrapW), subCol, panelBg, pSizeS)
+            r += 1
+    else if dState == ST_SCAN
+        f_put(pnl, r, "No eligible opportunity.", txtCol, panelBg, pSize)
         r += 1
     else if isEarlyP
-        f_row(pnl, r, "WATCHING", f_headline(dState, hasFocus, dWhy), color.orange)
+        f_put(pnl, r, f_wrap(hasFocus ? f_why(dFocus, dState, dDirV) : dWhy, wrapW), txtCol, panelBg, pSize)
+        r += 1
+        f_put(pnl, r, f_wrap("STILL NEEDED: " + (dState == ST_WAITCONF ? "the candle must CLOSE that way; nothing is confirmed yet." : dState == ST_WATCH ? "price must approach a trigger level; no direction yet." : "a trigger level crossed, then a confirmed close or level."), wrapW), color.orange, panelBg, pSize)
         r += 1
         if hasFocus
             ru = f_refu(dFocus)
             rd = f_refd(dFocus)
-            f_row(pnl, r, "LEVEL", (not na(ru) ? f_refun(dFocus) + " " + f_px(ru) : "") + (not na(ru) and not na(rd) ? "  |  " : "") + (not na(rd) ? f_refdn(dFocus) + " " + f_px(rd) : "") + (na(ru) and na(rd) ? "-" : "") + " (developing)", color.gray)
-            r += 1
-        f_row(pnl, r, "NEEDS", dState == ST_WAITCONF ? "the candle must CLOSE that way (nothing is confirmed yet)" : dState == ST_WATCH ? "conditions to form; no direction yet" : "a trigger level to be crossed, then a confirmed close or level", color.orange)
-        r += 1
-        f_row(pnl, r, "RISK DATA", riskDataTxt, riskDataCol)
-        r += 1
+            if not na(ru) or not na(rd)
+                f_put(pnl, r, f_wrap("WATCH LEVEL " + (not na(ru) ? f_refun(dFocus) + " " + f_px(ru) : "") + (not na(ru) and not na(rd) ? " | " : "") + (not na(rd) ? f_refdn(dFocus) + " " + f_px(rd) : ""), wrapW), color.orange, panelBg, pSize)
+                r += 1
     else if isPendP or isTrigP
         if isTrigP and not dAvail
-            f_row(pnl, r, "ENTRY", "UNAVAILABLE: " + fmv.why, color.orange)
-            r += 1
-            f_row(pnl, r, "DO", "Do not enter. Nothing actionable remains on the chart.", color.gray)
+            f_put(pnl, r, f_wrap("ENTRY UNAVAILABLE: " + fmv.why + ". Do not enter; nothing actionable remains on the chart.", wrapW), color.orange, panelBg, pSize)
             r += 1
         else
-            f_row(pnl, r, "WHY", f_why(dFocus, dState, dDirV), color.gray)
+            if isTrigP and not dApproved
+                f_put(pnl, r, f_wrap("MARKET TRIGGER - NOT account-approved: " + blockTxt, wrapW), color.orange, panelBg, pSize)
+                r += 1
+            f_put(pnl, r, f_wrap(f_why(dFocus, dState, dDirV), wrapW), subCol, panelBg, pSizeS)
             r += 1
-            f_row(pnl, r, "ENTRY", f_entryTxt(), color.blue)
-            r += 1
-            f_row(pnl, r, "STOP", isPendP ? f_pair(1) : f_px(vStop), color.red)
-            r += 1
-            f_row(pnl, r, "TARGET", isPendP ? f_pair(2) : f_px(vTgt), color.green)
-            r += 1
-            f_row(pnl, r, "NET R:R", f_rrTxt(), color.gray)
-            r += 1
-            f_row(pnl, r, "RISK", f_riskTxt(), gateBlocked ? color.red : color.gray)
-            r += 1
-            f_row(pnl, r, "EXPIRES", isPendP ? "in " + str.tostring(f_barsLeftPending(fmv)) + " bar(s)" : "signal window: " + str.tostring(f_barsLeftWindow(fmv)) + " bar(s); availability is re-checked every tick", color.orange)
+            if twoSidedP and isSimple
+                f_put(pnl, r, "BUY above " + f_px(fmv.xL) + "\nSELL below " + f_px(fmv.xS), color.blue, panelBg, pSize)
+                r += 1
+            else
+                f_put(pnl, r, f_wrap("ENTRY " + f_entryTxt(), wrapW), color.blue, panelBg, pSize)
+                r += 1
+                f_put(pnl, r, "STOP " + (isPendP ? f_pair(1) : f_px(vStop)), color.red, panelBg, pSize)
+                r += 1
+                f_put(pnl, r, "TARGET " + (isPendP ? f_pair(2) : f_px(vTgt)), color.green, panelBg, pSize)
+                r += 1
+            if not (twoSidedP and isSimple)
+                f_put(pnl, r, f_wrap("NET R:R " + f_rrTxt(), wrapW), subCol, panelBg, pSize)
+                r += 1
+                f_put(pnl, r, f_wrap(isTrigP and not dApproved ? "SIZE not shown: risk data unverified (" + eligTxt + ")" : f_riskTxt(), wrapW), gateBlocked and not isUnverified ? color.red : txtCol, panelBg, pSize)
+                r += 1
+            f_put(pnl, r, isPendP ? "EXPIRES in " + str.tostring(f_barsLeftPending(fmv)) + " bar(s)" : "VALID " + str.tostring(f_barsLeftWindow(fmv)) + " more bar(s) - re-checked every tick", color.orange, panelBg, pSizeS)
             r += 1
     else if isMonP
-        f_row(pnl, r, "SIMULATED", "assumes you entered at the presented price; the indicator cannot see your fill", color.gray)
+        f_put(pnl, r, f_wrap("SIMULATED: assumes you entered at the presented price. The indicator cannot see your fill.", wrapW), subCol, panelBg, pSizeS)
         r += 1
-        f_row(pnl, r, "ENTRY", f_dirTxt(pv.dir) + " " + f_px(pv.entry) + " (simulated)", color.blue)
+        f_put(pnl, r, f_dirTxt(pv.dir) + " " + f_px(pv.entry) + " (original entry)", color.blue, panelBg, pSize)
         r += 1
-        f_row(pnl, r, "STOP", f_px(pv.stop), color.red)
+        f_put(pnl, r, "STOP " + f_px(pv.stop) + "   TARGET " + f_px(pv.tgt), txtCol, panelBg, pSize)
         r += 1
-        f_row(pnl, r, "TARGET", f_px(pv.tgt), color.green)
+        monLots = not na(pv.lots) ? pv.lots : pv.simLots
+        monRisk = not na(pv.lots) ? pv.risk : pv.simRisk
+        unrl = na(monLots) ? na : pv.dir * (close - pv.entry) * monLots * cs - monLots * ((spreadEst + slipEst) * cs + commUsd)
+        f_put(pnl, r, na(monLots) ? "Frozen size: not available (specifications unverified)" : "P/L now ~" + f_money(unrl) + "  " + (monRisk > 0.0 and unrl / monRisk >= 0.0 ? "+" : "") + str.tostring(monRisk > 0.0 ? unrl / monRisk : 0.0, "#.0#") + "R  (" + str.tostring(monLots, "#.00") + " lots frozen)", unrl >= 0.0 ? color.green : color.red, panelBg, pSize)
         r += 1
-        f_row(pnl, r, "RULES", "stop first if both touch; time exit after " + str.tostring(pv.hold) + " bars; no early moves" + (dSecondary != "" ? ". " + dSecondary : ""), color.gray)
-        r += 1
-        f_row(pnl, r, "OBSERVED", a_lastEvents == "" ? "no live event yet" : a_lastEvents, color.gray)
+        f_put(pnl, r, f_wrap("RULES: no early moves; stop first if both touch; time exit after " + str.tostring(pv.hold) + " bars." + (dSecondary != "" ? " " + dSecondary : ""), wrapW), subCol, panelBg, pSizeS)
         r += 1
     else
-        f_row(pnl, r, "WHY", f_headline(dState, hasFocus, dWhy), color.gray)
+        f_put(pnl, r, f_wrap(f_headline(dState, hasFocus, dWhy), wrapW), txtCol, panelBg, pSize)
         r += 1
-        if dState == ST_NOTRADE
-            f_row(pnl, r, "RISK DATA", riskDataTxt, riskDataCol)
-            r += 1
     if not isSimple
-        if gateBlocked and dState != ST_SCAN and not isEarlyP
-            f_row(pnl, r, "RISK GATE", blockTxt, riskDataCol)
-            r += 1
-        f_row(pnl, r, "TREND", tfA + " " + f_arrow(biasA) + " | " + tfB + " " + f_arrow(biasB) + " | " + trendTxt + ", vol " + volTxt, color.gray)
+        f_put(pnl, r, f_wrap("SETUP " + (hasFocus ? f_candName(dFocus) : "-") + "  |  RISK DATA " + riskDataTxt, wrapW), riskDataCol, panelBg, pSizeS)
         r += 1
-        f_row(pnl, r, "COSTS", "est. spread " + str.tostring(spreadEst, format.mintick) + " + slippage " + str.tostring(slipEst, format.mintick) + " + commission " + str.tostring(commUsd, "#.0#") + "/lot; max adverse entry " + str.tostring(tolAtr, "#.##") + " ATR (frozen)", color.gray)
+        f_put(pnl, r, f_wrap("TREND " + tfA + " " + f_arrow(biasA) + " | " + tfB + " " + f_arrow(biasB) + " | " + trendTxt + ", vol " + volTxt, wrapW), subCol, panelBg, pSizeS)
         r += 1
-        if not (tfOk15 or tfOk5)
-            f_row(pnl, r, "TIMEFRAME", "no candidate is registered for this chart timeframe: use 15m (H, E2, C, B, A) or 5m (D)", color.orange)
-            r += 1
-        f_row(pnl, r, "ALERTS", "alert() calls requested " + str.tostring(a_calls) + " (delivery cannot be verified); dropped: rate " + str.tostring(a_dropRate) + ", flapping " + str.tostring(a_dropFlap) + ", cooldown " + str.tostring(a_dropCool) + ", never shown " + str.tostring(a_dropUnann), color.gray)
+        f_put(pnl, r, f_wrap("COSTS spread " + str.tostring(spreadEst, format.mintick) + " + slip " + str.tostring(slipEst, format.mintick) + " + comm " + str.tostring(commUsd, "#.0#") + "/lot; max adverse entry " + str.tostring(tolAtr, "#.##") + " ATR (frozen). ALERTS requested " + str.tostring(a_calls) + " (delivery unverifiable); dropped " + str.tostring(a_dropRate + a_dropFlap + a_dropCool), wrapW), subCol, panelBg, pSizeS)
         r += 1
+    // compact performance strip (optional in SIMPLE; always in STANDARD / RESEARCH)
+    if perfStrip or not isSimple
+        pfDec = pfW + pfL
+        stripTxt = isActCat ? "ACTUAL: nothing recorded in Pine (use tools/ledger_cli.py)" : "WIN RATE " + (pfDec > 0 ? str.tostring(100.0 * pfW / pfDec, "#") + "%" : "n/a") + "  |  W/L " + str.tostring(pfW) + "/" + str.tostring(pfL) + "  |  NET " + f_money(pfGp + pfGl)
+        f_put(pnl, r, stripTxt, txtCol, panelBg, pSize)
+        r += 1
+        f_put(pnl, r, catShort + " · " + periodShort + " · n=" + str.tostring(pfN) + (pfN < 30 ? " (too few: no conclusion)" : "") + " · simulated, not validated", subCol, panelBg, pSizeS)
+        r += 1
+    // detailed PERFORMANCE panel
+    if perfPanel or isResearch
+        pfNet = pfGp + pfGl
+        f_put(perfT, 0, "PERFORMANCE - " + catShort + " - " + periodShort + "\n" + (isActCat ? "ACTUAL executions can only be recorded / imported by you: none inside Pine" : "n=" + str.tostring(pfN) + (pfN < 30 ? " INSUFFICIENT SAMPLE: no conclusion" : " (still not validation)")), color.orange, panelBg, pSizeS)
+        f_put(perfT, 1, "closed " + str.tostring(pfN) + "  wins " + str.tostring(pfW) + "  losses " + str.tostring(pfL) + "  breakeven " + str.tostring(pfN - pfW - pfL) + "\nwin rate " + (pfDec > 0 ? str.tostring(100.0 * pfW / pfDec, "#.#") + "%" : "n/a") + " (wins / (wins + losses))", txtCol, panelBg, pSizeS)
+        f_put(perfT, 2, "net " + f_money(pfNet) + "  gross profit " + f_money(pfGp) + "  gross loss " + f_money(pfGl) + "\nprofit factor " + (pfGl < 0.0 ? str.tostring(pfGp / math.abs(pfGl), "#.##") : "n/a") + "  costs paid " + f_money(-pfCost), txtCol, panelBg, pSizeS)
+        f_put(perfT, 3, "expectancy " + (pfN > 0 ? f_money(pfNet / pfN) + " / " + (pfSumR >= 0.0 ? "+" : "") + str.tostring(pfSumR / pfN, "#.##") + "R" : "n/a") + "\navg win " + (pfW > 0 ? f_money(pfGp / pfW) : "n/a") + "  avg loss " + (pfL > 0 ? f_money(pfGl / pfL) : "n/a"), txtCol, panelBg, pSizeS)
+        f_put(perfT, 4, "max drawdown $" + str.tostring(pfDd, "#.00") + "\nmax consecutive wins " + str.tostring(pfBw) + "  losses " + str.tostring(pfBl), txtCol, panelBg, pSizeS)
+        f_put(perfT, 5, f_wrap("ASSUMPTIONS feed " + syminfo.tickerid + " " + timeframe.period + "; sizing " + simMode + " (" + (simMode == "Fixed lots" ? str.tostring(simLots, "#.00") + " lots" : str.tostring(simRiskPct, "#.##") + "% of the simulated balance") + "), initial simulated balance $" + str.tostring(simBal0, "#") + " (not your typed balance); costs spread " + str.tostring(spreadEst, format.mintick) + " + slip " + str.tostring(slipEst, format.mintick) + " + comm " + str.tostring(commUsd, "#.0#") + "/lot; stop fills at the stop (gap open if worse); trades skipped for sizing: " + str.tostring(isFwdCat ? pfSkipF : pfSkipH), 44), subCol, panelBg, pSizeS)
+        f_put(perfT, 6, f_wrap("STATUS EXPERIMENTAL - NOT VALIDATED. Simulated selected trades only (preparation alerts, blocked signals, missed entries and cancelled setups are not trades). " + (isFwdCat ? "Forward paper is lost on a script reload: keep the alert journal lines." : "History uses documented conservative assumptions (a candle with an ambiguous order resolves against the trade)."), 44), subCol, panelBg, pSizeS)
     if isResearch
         f_row(resT, 0, "Candidate states", "selection: " + setupSel, color.orange)
         for i = 0 to 5
-            f_row(resT, 1 + i, CODES.get(i) + " " + PLAIN.get(i), DISP.get(mvs.get(i).st) + (mvs.get(i).st >= ST_WAITENTRY ? " " + str.substring(mvs.get(i).why, 0, math.min(34, str.length(mvs.get(i).why))) : ""), f_stColor(mvs.get(i).st))
+            f_row(resT, 1 + i, f_code(i) + " " + f_plainN(i), DISP.get(f_mv(i).st) + (f_mv(i).st >= ST_WAITENTRY ? " " + str.substring(f_mv(i).why, 0, math.min(34, str.length(f_mv(i).why))) : ""), f_stColor(f_mv(i).st))
         f_row(resT, 7, "FundingPips risk (published 2-Step rules)", "manual inputs, updated " + (na(stampAgeH) ? "never" : str.tostring(stampAgeH, "#.0") + " h ago"), staleIn ? color.red : color.orange)
         f_row(resT, 8, "Daily limit / floor (5% of higher of bal/equity)", "$" + str.tostring(dailyLimit, "#.00") + " / floor " + str.tostring(dailyFloorLvl, "#.00"), color.blue)
         f_row(resT, 9, "Equity / daily room left", "$" + str.tostring(equityNow, "#.00") + " / $" + str.tostring(dailyRemain, "#.00"), dailyRemain > 0 ? color.green : color.red)
         f_row(resT, 10, "Internal stop room (" + str.tostring(intStopPct, "#.##") + "%)", "$" + str.tostring(intRemain, "#.00"), intRemain > 0 ? color.green : color.red)
-        f_row(resT, 11, "Distance to overall floor", "$" + str.tostring(floorDist, "#.00") + " (floor " + str.tostring(floorLvl, "#") + ")", floorDist > 0 ? color.green : color.red)
+        f_row(resT, 11, "Distance to overall floor (min of equity, balance)", "$" + str.tostring(floorDist, "#.00") + " (floor " + str.tostring(floorLvl, "#") + ")", floorDist > 0 ? color.green : color.red)
         f_row(resT, 12, "Nominal risk / allowed now (open exposure $" + str.tostring(openRiskUsd, "#.00") + ")", "$" + str.tostring(riskUsdNom, "#.00") + " / $" + str.tostring(allowedRisk, "#.00"), color.blue)
         f_row(resT, 13, "Trades today / max", str.tostring(tradesToday) + " / " + str.tostring(maxTradesDay), tradesToday < maxTradesDay ? color.green : color.red)
         f_row(resT, 14, "Contract / min lot / specs verified", str.tostring(cs, "#") + " / " + str.tostring(lotMin) + " / " + (specsVerified ? "yes" : "NO"), specsVerified ? color.green : color.orange)

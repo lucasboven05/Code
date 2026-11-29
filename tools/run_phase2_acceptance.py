@@ -54,7 +54,7 @@ def main():
     # ---- mutation
     m = sh(sys.executable, "tools/mutation_check.py")
     mj = json.loads((ROOT / "reports" / "mutation_check.json").read_text(encoding="utf-8"))
-    crit["A5"] = (mj["killed"] == mj["mutants"] and mj["mutants"] >= 137, f"{mj['killed']}/{mj['mutants']} mutants killed")
+    crit["A5"] = (mj["killed"] == mj["mutants"] and mj["mutants"] >= 165, f"{mj['killed']}/{mj['mutants']} mutants killed")
     # ---- null calibration
     from experiments.null_calibration import run as null_run
     nc = null_run()
@@ -118,17 +118,17 @@ def main():
                    f"{t3.get('passed', 0)} third-party adapter/guard tests passed; 3A mutants killed {k3[0]}/{k3[1]}. No third-party performance was computed.")
     # ---- Pine prototype (parse + lint only; NOT a TradingView compile)
     tp = per_file.get("test_pine", {})
-    crit["A23"] = (ok("test_pine") and tp.get("passed", 0) >= 17,
+    crit["A23"] = (ok("test_pine") and tp.get("passed", 0) >= 26,
                    f"{tp.get('passed', 0)} Pine tests passed (scripts in sync with the shared engine, offline parse, non-repainting/confirmed-bar lint, lint self-test). Compile status in TradingView: UNVERIFIED.")
     # ---- APEX Intelligence v3 reference engine (candidate machine / position / arbitration / event ledger / risk gate / journal / failure-mode matrix) - tests + mutants;
     # the Pine text is drift-checked against it by test_pine
     kl = kill("LIVE")
-    live_files = ("test_live_candidate", "test_live_position", "test_live_events", "test_live_gate", "test_live_scenarios")
+    live_files = ("test_live_candidate", "test_live_position", "test_live_events", "test_live_gate", "test_live_scenarios", "test_live_chronology", "test_live_session", "test_live_performance")
     tl = {k: sum(per_file.get(f, {}).get(k, 0) for f in live_files) for k in ("passed", "failed", "skipped")}
-    crit["A24"] = (all(ok(f) for f in live_files) and tl["passed"] >= 55 and kl[0] == kl[1] >= 38,
-                   f"{tl['passed']} live-engine tests passed (continuous entry availability, frozen tolerance, gate at every entry transition, ordered/de-duplicated/rate-limited events, restarts, rollback, "
-                   f"position separation, ghost-trade prevention, corrected daily-drawdown maths, costs/specs/margin sizing, v2 journal, 13-scenario failure-mode matrix); live mutants killed {kl[0]}/{kl[1]}. "
-                   f"EXPERIMENTAL: no performance was computed; Pine behaviour is UNVERIFIED (mirrors this reference).")
+    crit["A24"] = (all(ok(f) for f in live_files) and tl["passed"] >= 90 and kl[0] == kl[1] >= 66,
+                   f"{tl['passed']} live-engine tests passed (continuous entry availability, frozen tolerance, OBSERVED price chronology, deterministic identities, gate at every entry transition, ordered/de-duplicated/"
+                   f"consolidated alerts with a true rolling budget, restarts, rollback, position separation, ghost-trade prevention, market states, timeframe roles, hand-calculated performance ledger, v2 journal, "
+                   f"13-scenario failure-mode matrix); live mutants killed {kl[0]}/{kl[1]}. EXPERIMENTAL: no performance was computed on market data; Pine behaviour is UNVERIFIED (mirrors this reference).")
     res["criteria"] = {k: {"pass": v[0], "evidence": v[1]} for k, v in crit.items()}
     res["phase2_internal_pass"] = all(v[0] for k, v in crit.items() if v[0] is not None)
     res["elapsed_s"] = round(time.time() - t0, 1)
