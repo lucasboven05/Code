@@ -140,6 +140,6 @@ Chart mode = bid for XAUUSD/EURUSD/NDX100 · contract sizes 100 / 100,000 / 20 �
 | Observed-price chronology, deterministic identities, consolidated rolling-budget alerts (Python reference) | TESTED (synthetic); Pine mirror IMPLEMENTED, **real-time UNVERIFIED** | `tests/test_live_chronology.py`, `test_live_events.py` |
 | Market states (closed / stale / unsupported), timeframe roles | TESTED (reference); the weekly schedule is an ASSUMPTION (UNVERIFIED for FXCM / IG) | `tests/test_live_session.py` |
 | Simulated selected-trade ledger and its metrics | TESTED with hand-calculated trades; the numbers it will produce on market data are **not evidence of an edge** | `tests/test_live_performance.py` |
-| Canonical 15m host, D on a separate 5m instance | DECISION (cross-timeframe sync in one script investigated: infeasible) | research/21 §1 |
+| Canonical 15m host, D on a separate 5m instance | DECISION (V4.1 correction: nested requests ARE allowed in Pine v6; kept for refactor risk and UNVERIFIED in-request state semantics, not impossibility) | research/21 §1 |
 | Profitability of any strategy or of the display | **No claim** | - |
 

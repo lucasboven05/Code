@@ -10,3 +10,13 @@
 **Periods:** Today (since the latest 17:00 New York), last 7 / 30 / 90 days (by exit time), all available, custom start.
 **Always shown with the numbers:** category, period, sample size, feed (`provider:symbol` and timeframe), sizing mode, cost assumptions, and **"INSUFFICIENT SAMPLE (< 30 closed trades): no conclusion"** below 30 trades; status **EXPERIMENTAL — NOT VALIDATED** at every sample size. No example or invented figures are ever displayed.
 Reference implementation and hand-calculated tests: `src/live/performance.py`, `tests/test_live_performance.py` (XAUUSD 0.10 lot, 10-point stop, 20-point target: planned loss $104.50, costs $4.50, target net $195.50 = 1.87R, stop net −$104.50 = −1.00R).
+
+
+## V4.1 additions
+* **Names:** *winners net* / *losers net* = sums of NET P/L (after costs) of winning / losing trades; *gross before costs* = sum of price P/L x size before spread, slippage and commission; `net = gross before costs - costs = winners net + losers net`.
+* **Drawdown** is the largest peak-to-trough fall of the simulated balance after each CLOSED trade; floating equity between entry and exit is not included.
+* **Size:** every trade uses its frozen SIMULATED size (risk % of the simulated balance or fixed lots), not the owner's account-specific plan.
+* **Dates:** records carry the EXIT time (candle close for history, `timenow` for forward); the period filter and coverage dates use it.
+* **Limits:** the ledger strings are capped (about 250 records); older records are dropped and the dropped count is shown. Skipped trades (no valid size) are counted. Duplicates of a setup identity are ignored. Gaps can lose more than 1R.
+* **Strategy Tester:** `APEX_Research_Strategy.pine` tests INDIVIDUAL candidates; it does NOT reproduce the combined decision engine (arbitration, single position, risk gate), so its totals are not the indicator's ledger.
+* **Reproducible route for the combined historical ledger:** (1) add the indicator to a 15m chart; (2) open Pine Logs, copy the `APEX_LEDGER_HISTORICAL ...` line (written once at the last confirmed history bar) to a text file; (3) `python tools/ledger_cli.py --pine-ledger that.txt`; (4) compare with the panel (HISTORICAL SIM, All). Equal arithmetic verifies the ledger maths only; it is a simulation, not evidence of an edge. The equity curve is plotted in the Data Window (not on the chart).
