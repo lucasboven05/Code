@@ -1,7 +1,7 @@
 """Failure-mode matrix scenarios for the APEX live engine (research/20). Each scenario drives the REAL orchestrator with explicit price updates, ASSERTS the expected next
 state / notifications / eligibility / chart objects and returns the matrix row. `tools/make_live_matrix.py` renders the rows to reports/live_failure_mode_matrix.md.
 SYNTHETIC inputs only: infrastructure tests of the state logic, never performance evidence."""
-from _live_util import MKT_LONG, ONE_LONG, STOP_PAIR, bar, candle
+from _live_util import MKT_LONG, ONE_LONG, STOP_PAIR, bar, candle, uid
 
 from live.arbiter import chart_objects
 from live.engine import Engine
@@ -9,7 +9,7 @@ from live.risk_gate import gate
 from live.state_machine import DISPLAY, Arm, Live, S
 
 T0 = 1_700_000_000_000
-G_OK = dict(balance=10000.0, day_start_balance=10000.0, stamp_age_hours=1.0)
+G_OK = dict(balance=10000.0, day_start_balance=10000.0, stamp_age_hours=1.0, reset_confirmed=True)
 
 
 def feed(e, idx, o, path, inputs=None, hist=False, **kw):
@@ -84,7 +84,7 @@ def s06():
     a, r = feed(e, 13, 100.3, [100.3, 100.2, 100.3], {"H": (Live(), ONE_LONG, False)})
     assert r.display.state == S.MANAGE and e.m["H"].state == S.NO_TRADE and "already being monitored" in e.m["H"].reason and ev(a) == []
     a2, r2 = feed(e, 14, 100.3, [101.0, 104.2, 104.0])
-    assert ev(a2) == ["TARGET REACHED"] and a2[0].setup_id == "E2-1"
+    assert ev(a2) == ["TARGET REACHED"] and a2[0].setup_id == uid("E2", 10)
     return row("S06", "A new candidate while a trade is monitored", "MONITORING TRADE (E2 simulated, entry 100.1)", "a second candidate arms, later the target of the monitored trade is touched",
                r2.display.state, ev(a2), "ELIGIBLE", chart_objects(r2.display))
 
@@ -144,7 +144,7 @@ def s11():
 
 def s12():
     e = Engine(cands=("H",))
-    why = gate(balance=10000.0, day_start_balance=10000.0, stamp_age_hours=30.0)
+    why = gate(balance=10000.0, day_start_balance=10000.0, stamp_age_hours=30.0, reset_confirmed=True)
     a, r = feed(e, 10, 100, [100.1, 100.3], {"H": (Live(), ONE_LONG, False)}, blocked=why["status"])
     assert ev(a) == ["NO TRADE"] and "UNVERIFIED" in e.m["H"].reason and r.display.state == S.NO_TRADE and e.ledger.presented == set()
     return row("S12", "Stale / unverified risk data at arming", "SCANNING", "setup armed while the manual risk figures are 30 h old", r.display.state, ev(a), why["eligibility"], chart_objects(r.display))

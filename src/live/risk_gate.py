@@ -17,7 +17,7 @@ def lots(entry, stop, risk_usd, contract, step=0.01):
 
 
 def gate(*, init=10000.0, balance=0.0, day_start_balance=0.0, day_start_equity=0.0, float_pl=0.0, open_risk=0.0, risk_pct=0.25, daily_pct=5.0, floor_pct=10.0,
-         int_stop_pct=1.0, trades_today=0, max_trades=2, news=False, ny_minute=0, ny_dow=0, stamp_age_hours=None, stamp_before_reset=False, block_if_stale=True):
+         int_stop_pct=1.0, trades_today=0, max_trades=2, news=False, ny_minute=0, ny_dow=0, stamp_age_hours=None, stamp_before_reset=False, block_if_stale=True, reset_confirmed=False):
     """-> dict(status, eligibility, blocked, allowed_risk, nominal_risk, equity, day_ref, daily_limit, daily_floor, daily_remain, floor_dist, int_remain, stale).
     ny_dow: 0=Mon..6=Sun (New York clock). Daily limit: FundingPips measures equity against a floor of (higher of day-start balance and day-start equity) minus pct of it."""
     equity = balance + float_pl                                            # current equity = balance + floating P/L
@@ -28,7 +28,7 @@ def gate(*, init=10000.0, balance=0.0, day_start_balance=0.0, day_start_equity=0
     daily_floor = day_ref - daily_limit
     daily_remain = equity - daily_floor
     floor_lvl = init * (1 - floor_pct / 100.0)
-    floor_dist = equity - floor_lvl
+    floor_dist = min(equity, balance) - floor_lvl                           # the static overall floor applies to EQUITY *and* BALANCE independently (research/14 row 6): neither may touch it
     int_remain = int_stop_pct / 100.0 * init - max(0.0, dsb - equity)       # internal daily stop measured from the day-start balance on EQUITY
     nominal = risk_pct / 100.0 * balance
     room = min(0.5 * (daily_remain - open_risk), 0.5 * (floor_dist - open_risk), int_remain - open_risk)
@@ -41,6 +41,8 @@ def gate(*, init=10000.0, balance=0.0, day_start_balance=0.0, day_start_equity=0
     sunday_open = ny_dow == 6 and ny_minute < 1050
     if incomplete:
         status = "UNVERIFIED: balance / day-start balance missing or inconsistent"
+    elif not reset_confirmed:
+        status = "UNVERIFIED: daily reset time not confirmed (the PDF says 00:00 CE(S)T, the owner says UTC+2/+3: research/14 row 5)"
     elif future:
         status = "UNVERIFIED: risk timestamp is in the future"
     elif stale and block_if_stale:
@@ -70,8 +72,13 @@ def gate(*, init=10000.0, balance=0.0, day_start_balance=0.0, day_start_equity=0
     unverified = status.startswith("UNVERIFIED")
     blocked = status.startswith(("BLOCKED", "NO ENTRY"))
     elig = "UNVERIFIED" if unverified else ("BLOCKED" if blocked else "ELIGIBLE")
-    return {"status": status, "eligibility": elig, "blocked": unverified or blocked, "allowed_risk": allowed, "nominal_risk": nominal, "equity": equity, "day_ref": day_ref,
+    return {"status": status, "eligibility": elig, "approved": elig == "ELIGIBLE", "hard_blocked": blocked, "unverified": unverified, "blocked": unverified or blocked, "allowed_risk": allowed, "nominal_risk": nominal, "equity": equity, "day_ref": day_ref,
             "daily_limit": daily_limit, "daily_floor": daily_floor, "daily_remain": daily_remain, "floor_dist": floor_dist, "int_remain": int_remain, "stale": stale}
+
+
+def engine_args(g: dict) -> tuple[str, str]:
+    """-> (blocked, unverified) for Engine.tick: a HARD block removes the actionable entry; UNVERIFIED data only withdraws the account APPROVAL (the market trigger may still be shown)."""
+    return (g["status"] if g["hard_blocked"] else ""), (g["status"] if g["unverified"] else "")
 
 
 def plan_size(*, entry, stop, risk_usd, contract, lot_step, lot_min, lot_max, spread, slippage, commission_per_lot, leverage, equity, verified, margin_cap=0.8):

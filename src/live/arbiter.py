@@ -16,6 +16,7 @@ class Display:
     cand: str | None               # focus candidate (None = abstaining / mixed / nothing)
     id: str                        # stable setup id ("H-3") or developing episode id ("H-w120"); "" when nothing
     avail: bool = False            # TRIGGERED: entry available right now
+    approved: bool = False         # avail AND risk data verified: an account-approved entry (otherwise a MARKET TRIGGER only)
     dir: int = 0
     reason: str = ""
     source: str = "cand"           # "cand" | "pos"
@@ -44,26 +45,26 @@ def compose(cands: dict, pos=None, validated: frozenset = frozenset(), policy_va
     others_forming = tuple(n for n in names if is_opportunity(cands[n]) or cands[n].state in DEVELOPING)
     # 1) a monitored position is never displaced by a new candidate
     if pos is not None and pos.state == S.MANAGE:
-        same = [n for n in names if n == pos.cand and cands[n].setup is not None and cands[n].setup.sid == pos.sid and cands[n].state in TRIGGERED]
+        same = [n for n in names if n == pos.cand and cands[n].setup is not None and cands[n].setup.uid == pos.uid and cands[n].state in TRIGGERED]
         if same:                                                           # the entry stage of this very setup (available OR not) stays primary until its window ends
             n = same[0]
             m = cands[n]
-            return Display(m.state, n, setup_id(n, m), m.avail, m.setup.dir, m.reason or "entry stage", experimental=exp)
+            return Display(m.state, n, setup_id(n, m), m.avail, m.approved, m.setup.dir, m.reason or "entry stage", experimental=exp)
         other = tuple(n for n in others_forming if n != pos.cand)
-        return Display(S.MANAGE, pos.cand, pos.setup_id, True, pos.dir, "simulated position (rules only)", "pos", exp, secondary=("another setup is forming: not tradable while a position is monitored" if other else ""))
+        return Display(S.MANAGE, pos.cand, pos.setup_id, True, False, pos.dir, "simulated position (rules only)", "pos", exp, secondary=("another setup is forming: not tradable while a position is monitored" if other else ""))
     # 2) opportunities
     if len(opps) > 1:
-        return Display(S.NO_TRADE, None, "", False, 0, f"{len(opps)} unvalidated candidates are active at once - abstaining (no validated arbitration policy)", experimental=exp, others=tuple(opps))
+        return Display(S.NO_TRADE, None, "", False, False, 0, f"{len(opps)} unvalidated candidates are active at once - abstaining (no validated arbitration policy)", experimental=exp, others=tuple(opps))
     if len(opps) == 1:
         n = opps[0]
         m = cands[n]
-        return Display(m.state, n, setup_id(n, m), m.avail, _dir(m), "single active candidate", experimental=exp)
+        return Display(m.state, n, setup_id(n, m), m.avail, m.approved, _dir(m), "single active candidate", experimental=exp)
     # 2b) triggered but NOT currently available (entry window still open): shown honestly as unavailable, never as an instruction
     waiting = [n for n in names if cands[n].state in TRIGGERED and not cands[n].avail]
     if waiting:
         n = waiting[0]
         m = cands[n]
-        return Display(m.state, n, setup_id(n, m), False, m.setup.dir, m.reason, experimental=exp, others=tuple(waiting))
+        return Display(m.state, n, setup_id(n, m), False, False, m.setup.dir, m.reason, experimental=exp, others=tuple(waiting))
     # 3) developing candidates
     pre = {n: cands[n].state for n in names if STAGE.get(cands[n].state, 0) >= 3}
     if pre:
@@ -71,10 +72,10 @@ def compose(cands: dict, pos=None, validated: frozenset = frozenset(), policy_va
         best = {n: s for n, s in pre.items() if STAGE[s] == top}
         dirs = {s for s in best.values() if s in (S.PREPARE_BUY, S.PREPARE_SELL)}
         if len(dirs) > 1:
-            return Display(S.WATCHING, None, "", False, 0, "mixed directions among candidates", experimental=exp, others=tuple(sorted(best)))
+            return Display(S.WATCHING, None, "", False, False, 0, "mixed directions among candidates", experimental=exp, others=tuple(sorted(best)))
         n = sorted(best)[0]
         m = cands[n]
-        return Display(best[n], n, setup_id(n, m), False, _dir(m), "developing", experimental=exp, others=tuple(sorted(best)))
+        return Display(best[n], n, setup_id(n, m), False, False, _dir(m), "developing", experimental=exp, others=tuple(sorted(best)))
     # 4) most recent terminal event (candidate terminals and a terminal position display)
     term = [(cands[n].term_idx, n, cands[n].state, "cand") for n in names if cands[n].state in CAND_TERMINAL]
     if pos is not None and pos.state != S.MANAGE:
@@ -82,10 +83,10 @@ def compose(cands: dict, pos=None, validated: frozenset = frozenset(), policy_va
     if term:
         idx, n, st, src = max(term, key=lambda t: t[0])
         if src == "pos":
-            return Display(st, n, pos.setup_id, False, pos.dir, pos.reason, "pos", exp)
+            return Display(st, n, pos.setup_id, False, False, pos.dir, pos.reason, "pos", exp)
         m = cands[n]
-        return Display(st, n, setup_id(n, m), False, _dir(m), m.reason, "cand", exp)
-    return Display(S.SCANNING, None, "", False, 0, "", experimental=exp)
+        return Display(st, n, setup_id(n, m), False, False, _dir(m), m.reason, "cand", exp)
+    return Display(S.SCANNING, None, "", False, False, 0, "", experimental=exp)
 
 
 def chart_objects(disp: Display) -> tuple:

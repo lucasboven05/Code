@@ -137,12 +137,12 @@ MUTANTS = [
     ("LIVE: a new candidate can hide the monitored position", "src/live/arbiter.py", "if pos is not None and pos.state == S.MANAGE:", "if False:"),
     ("LIVE: withdrawal also fires intrabar (flicker floods)", "src/live/events.py", "            elif confirmed:\n                if self.dev[\"emitted\"]:", "            elif True:\n                if self.dev[\"emitted\"]:"),
     ("LIVE: displayed event identity not de-duplicated (repeated ticks re-alert)", "src/live/events.py", "        elif ident != self.cur:", "        else:"),
-    ("LIVE: alert budget (rate limit) disabled", "src/live/events.py", "if self.cnt >= self.hard_cap or (low and (self.cnt >= self.low_cap or self.bar_low >= self.per_bar_low)):", "if False:"),
+    ("LIVE: alert budget (rate limit) disabled", "src/live/events.py", "if n_win >= self.hard_cap or (low and (n_win >= self.low_cap or self.bar_low >= self.per_bar_low)):", "if False:"),
     ("LIVE: misses / cancels of never-shown setups are announced", "src/live/events.py", "if ev in (\"ENTRY MISSED\", \"ENTRY UNAVAILABLE\", \"CANCEL SETUP\") and ev_id not in self.known:", "if False:"),
     ("LIVE: availability flapping not capped", "src/live/events.py", "elif n > self.max_repeats or (disp.state in DEVELOPING and n > 1):", "elif False:"),
-    ("LIVE: any triggered setup becomes a position (ghost trades)", "src/live/engine.py", "ok = (sid in self.ledger.presented) if observed else", "ok = True if observed else"),
+    ("LIVE: any triggered setup becomes a position (ghost trades)", "src/live/engine.py", "            if self.trk is not None and self.trk.uid in self.ledger.presented and self.trk.entry is not None:", "            if self.trk is not None and self.trk.entry is not None:"),
     ("LIVE: review-only history position carried into the live view", "src/live/engine.py", "if self.pos is not None and not self.pos.observed:", "if False:"),
-    ("LIVE: new entries not blocked while a position is monitored", "src/live/engine.py", "blk = \"\" if adopted else (POSITION_OPEN if pos_open else blocked)", "blk = \"\" if adopted else blocked"),
+    ("LIVE: new entries not blocked while a position is monitored", "src/live/engine.py", "blk = \"\" if handed else (POSITION_OPEN if pos_open else blocked)", "blk = \"\" if handed else blocked"),
     ("LIVE: daily room computed from realised P/L only (old formula)", "src/live/risk_gate.py", "daily_remain = equity - daily_floor", "daily_remain = daily_limit - max(0.0, -float_pl)"),
     ("LIVE: internal daily allowance missing", "src/live/risk_gate.py", "int_remain = int_stop_pct / 100.0 * init - max(0.0, dsb - equity)", "int_remain = int_stop_pct / 100.0 * init"),
     ("LIVE: manually reported open exposure ignored", "src/live/risk_gate.py", "room = min(0.5 * (daily_remain - open_risk), 0.5 * (floor_dist - open_risk), int_remain - open_risk)", "room = min(0.5 * daily_remain, 0.5 * floor_dist, int_remain)"),
@@ -152,6 +152,19 @@ MUTANTS = [
     ("LIVE: margin cap not enforced", "src/live/risk_gate.py", "if margin > margin_cap * equity:", "if False:"),
     ("LIVE: journal lead time uses the candle time instead of the observed time", "src/live/journal.py", "lead.append((nxt[0].obs_ms - p.obs_ms) / 60_000.0)", "lead.append((nxt[0].t_ms - p.t_ms) / 60_000.0)"),
     ("LIVE: journal expectancy ignores costs", "src/live/journal.py", "net = [r - cost_r for r in rs]", "net = list(rs)"),
+    ("LIVE: live extremes use the whole candle instead of the OBSERVED prices since the trigger tick", "src/live/state_machine.py", "return (b.c, b.c) if ctx.obs is None else (min(ctx.obs[0], b.c), max(ctx.obs[1], b.c))", "return (b.l, b.h)"),
+    ("LIVE: a candle-close signal is judged by its own earlier price range", "src/live/state_machine.py", "(b.l, b.h) if (b.idx > s.trig_idx or s.kind != \"MKT\") else (math.inf, -math.inf)", "(b.l, b.h)"),
+    ("LIVE: OCO first leg guessed from the candle open in live", "src/live/state_machine.py", "obs_first = [h for h in hits if h[0] == ctx.obs_dir]", "obs_first = []"),
+    ("LIVE: tracker never records which level was touched first", "src/live/position.py", "            if sh or th:", "            if False:"),
+    ("LIVE: tracker counts the whole trigger candle (prices before the trigger tick)", "src/live/position.py", "return (b.l, b.h) if b.idx > self.bar else (b.c, b.c)", "return (b.l, b.h)"),
+    ("LIVE: observed position management replaced by candle ranges", "src/live/position.py", "if pos.observed and trk is not None and trk.uid == pos.uid:", "if False:"),
+    ("LIVE: observed tracker released on an unconfirmed tick (a later tick could erase an observed stop)", "src/live/engine.py", "if bar.confirmed and self.trk is not None and not any(", "if self.trk is not None and not any("),
+    ("LIVE: rolling alert window never expires", "src/live/events.py", "self.sent = [x for x in self.sent if t_ms - x < self.win_ms]", "self.sent = list(self.sent)"),
+    ("LIVE: every event of one tick costs a budget unit (no consolidation)", "src/live/events.py", "            self.sent.append(t_ms)", "            self.sent.extend([t_ms] * len(out))"),
+    ("LIVE: setup identity not unique across candidates", "src/live/state_machine.py", 'uid=f"{ctx.ident}@{b.t}@{legcode}"', 'uid=f"{b.t}"'),
+    ("LIVE: unverified risk data still marks the entry as account-approved", "src/live/state_machine.py", "approved=ok and not ctx.unverified", "approved=ok"),
+    ("LIVE: static floor checked on equity only", "src/live/risk_gate.py", "floor_dist = min(equity, balance) - floor_lvl", "floor_dist = equity - floor_lvl"),
+    ("LIVE: daily reset time assumed instead of confirmed", "src/live/risk_gate.py", "    elif not reset_confirmed:", "    elif False:"),
 ]
 
 
@@ -176,7 +189,7 @@ def main():
             tests = ["tests/test_candidates.py", "tests/test_candidates_levels.py", "tests/test_candidates_audit.py", "tests/test_placebo_flip.py", "tests/test_exec_known_answer.py"]
             extra = ["-k", "not null_calibration"]
         elif name.startswith("LIVE"):
-            tests = ["tests/test_live_candidate.py", "tests/test_live_position.py", "tests/test_live_events.py", "tests/test_live_gate.py", "tests/test_live_scenarios.py"]
+            tests = ["tests/test_live_candidate.py", "tests/test_live_position.py", "tests/test_live_events.py", "tests/test_live_gate.py", "tests/test_live_scenarios.py", "tests/test_live_chronology.py"]
         elif name.startswith("3A"):
             tests = ["tests/test_third_party_data.py", "tests/test_tournament.py"]
         elif name.startswith("TOURN"):

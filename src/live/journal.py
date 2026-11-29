@@ -1,6 +1,6 @@
 """Forward-journal analyser for APEX alerts (research/19 section 6, research/20). EXPERIMENTAL. Every alert ends with a machine-readable line (version 2):
     APEXJ|2|<symbol>|<tf_minutes>|<candidate>|<setup_id>|<EVENT>|<bar_open_ms>|<observed_ms>|<seq>|<dir>|<ref>|<stop>|<target>|<entry_or_->|<note>
-`setup_id` is "H-3" for a setup and "H-w120" for a developing episode (pre-setup). `observed_ms` is when the script OBSERVED the event (not the candle open); the lead time
+`setup_id` is "<symbol>@<candidate>@<timeframe>m@<setup open ms>@<L|S|X>" for a setup (X = two-sided OCO) and "<symbol>@<candidate>@<timeframe>m@w<ms>" for a developing episode (pre-setup); never a bar index. `observed_ms` is when the script OBSERVED the event (not the candle open); the lead time
 uses it. Metrics come ONLY from real journal lines (never fabricated, never reconstructed from OHLCV); with a handful of events the report prints the sample sizes and no
 conclusion. Synthetic lines are for unit tests only. Version-1 lines (no observed time / seq) are still read (observed = bar time)."""
 from __future__ import annotations
@@ -57,7 +57,7 @@ def parse(text: str) -> list[JEvent]:
 
 
 def _is_setup(e: JEvent) -> bool:
-    return "-w" not in e.setup
+    return "-w" not in e.setup and "@w" not in e.setup                     # a developing episode is "<ident>@w<time>" (v2) or "H-w5" (legacy)
 
 
 def realised_r(setup_events: list[JEvent]) -> float | None:

@@ -9,7 +9,7 @@ MKT_LONG = Arm("MKT", hold=16, long=(100.0, 98.0, 104.0))
 
 
 def bar(i, o, h, l, c, conf=True, atr=ATR):
-    return Bar(i, o, h, l, c, atr, conf)
+    return Bar(i, o, h, l, c, atr, conf, i * 60_000)
 
 
 def run(seq, m=None, p=P):
@@ -27,8 +27,13 @@ def candle(idx, o, path, atr=ATR):
     out = []
     for k, pr in enumerate(path):
         h, l = max(h, pr), min(l, pr)
-        out.append(Bar(idx, o, h, l, pr, atr, k == len(path) - 1))
+        out.append(Bar(idx, o, h, l, pr, atr, k == len(path) - 1, idx * 60_000))
     return out
 
 
 ONE_LONG = Arm("STOP", expiry=3, hold=16, long=(101.0, 99.0, 105.0))                  # single-leg buy-stop
+
+
+def uid(cand, born_idx, legs="L", sym="XAUUSD", tf=15):
+    """The deterministic setup identity the engine builds: symbol@candidate@timeframe@setup open time (ms)@legs (candle() / bar() open time = idx * 60 000)."""
+    return f"{sym}@{cand}@{tf}m@{born_idx * 60_000}@{legs}"

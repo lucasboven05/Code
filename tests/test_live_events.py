@@ -1,7 +1,7 @@
 """APEX event ledger + orchestrator (research/20 P0-1, P0-5/6): several transitions inside ONE candle all alert (in order), repeated ticks never do, an alert restart does not
 re-announce history, rollback leaves no duplicates, vanished warnings are withdrawn on the close, bursts cannot flood the alert budget, ids are stable/distinct and timestamps
 are the OBSERVED ones. SYNTHETIC tick sequences only."""
-from _live_util import NL, ONE_LONG, STOP_PAIR, bar, candle
+from _live_util import NL, ONE_LONG, STOP_PAIR, bar, candle, uid
 
 from live.arbiter import compose
 from live.engine import Engine
@@ -35,7 +35,7 @@ def test_prepare_never_suppresses_the_entry_and_the_entry_never_suppresses_a_can
     assert names(a3) == ["BUY NOW", "ENTRY UNAVAILABLE", "BUY NOW"]
     assert len({a.id for a in a1 + a2 + a3}) == len(a1 + a2 + a3)                              # every event id is distinct
     ids = {a.setup_id for a in a2 + a3}
-    assert ids == {"H-1"}                                                                      # one stable setup id across WAIT FOR ENTRY / BUY NOW / UNAVAILABLE
+    assert ids == {uid("H", 10)}                                                                      # one stable setup id across WAIT FOR ENTRY / BUY NOW / UNAVAILABLE
     a4 = feed(e, 12, 101.0, [101.2, 101.0])
     a5 = feed(e, 13, 101.0, [101.0, 101.0])
     assert "CANCEL SETUP" not in names(a4)
@@ -74,7 +74,7 @@ def test_a_vanished_warning_is_withdrawn_only_on_the_close_and_flicker_is_silent
     assert e.tick(bar(5, 100, 100.5, 99.8, 100.4, conf=False), prep, t_ms=T0 + 2).alerts == []                  # reappears: not announced a second time
     assert e.tick(bar(5, 100, 100.5, 99.8, 100.1, conf=False), {}, t_ms=T0 + 3).alerts == []
     w = e.tick(bar(5, 100, 100.5, 99.8, 100.1, conf=True), {}, t_ms=T0 + 4).alerts                               # the candle closes without the condition: WITHDRAWN
-    assert names(w) == ["OPPORTUNITY WITHDRAWN"] and w[0].setup_id.startswith("H-w")
+    assert names(w) == ["OPPORTUNITY WITHDRAWN"] and w[0].setup_id.startswith("XAUUSD@H@15m@w")
     assert e.tick(bar(6, 100.1, 100.3, 99.9, 100.2, conf=True), {}, t_ms=T0 + 60_000).alerts == []              # and only once
 
 
@@ -91,14 +91,14 @@ def test_setup_cancellation_after_a_live_notification_is_announced_and_expiry_to
     out = []
     for i in range(11, 15):
         out += feed(e, i, 100, [100.1, 100.2, 100.2])
-    assert names(out) == ["CANCEL SETUP"] and out[0].setup_id == "H-1"                           # expiry (idx 14 > born 10 + expiry 3)
+    assert names(out) == ["CANCEL SETUP"] and out[0].setup_id == uid("H", 10)                    # expiry (idx 14 > born 10 + expiry 3)
     e2 = Engine(cands=("H",))
     feed(e2, 10, 100, [100.1, 100.3], {"H": (Live(), ONE_LONG, False)})
     out = feed(e2, 11, 100.3, [100.2, 100.2], {"H": (Live(), None, True)})
     assert names(out) == ["CANCEL SETUP"]                                                        # structure invalidation on the close
 
 
-def test_burst_of_developing_signals_cannot_flood_the_alert_budget_and_critical_events_survive():
+def test_burst_of_developing_signals_cannot_flood_the_alert_budget_and_the_window_really_slides():
     e = Engine(cands=("A", "B", "C", "D", "E2", "H"), ledger=Ledger(cooldown_bars=0, per_bar_low=99))
     got = []
     for k in range(40):                                                                         # 40 different developing episodes inside one 3-minute window
@@ -109,7 +109,25 @@ def test_burst_of_developing_signals_cannot_flood_the_alert_budget_and_critical_
     assert len(low) <= 8 and e.ledger.dropped["rate"] > 0
     crit = e.tick(bar(200, 100, 100.4, 99.6, 100.0, conf=True), {"H": (Live(), ONE_LONG, False)}, t_ms=T0 + 90_000).alerts
     assert names(crit) == ["WAIT FOR ENTRY"]                                                      # a critical event is still delivered after the low-priority budget is spent
-    assert e.ledger.cnt <= e.ledger.hard_cap
+    assert e.ledger.window_count(T0 + 90_000) <= e.ledger.hard_cap
+    # a TRUE sliding window: alert calls expire one by one, they do not all vanish at a fixed boundary
+    L = Ledger()
+    L.sent = [T0 + 1000 * k for k in range(14)]
+    assert L.window_count(T0 + 13_000) == 14 and L.window_count(T0 + 180_500) == 13 and L.window_count(T0 + 190_000) == 3
+    again = e.tick(bar(300, 100, 100.4, 99.8, 100.3, conf=False), {"B": (Live(prep=-1), None, False)}, t_ms=T0 + 400_000).alerts      # 5 minutes later the budget is open again
+    assert names(again) == ["PREPARE TO SELL"]
+
+
+def test_events_of_one_tick_are_consolidated_into_one_delivery_that_costs_one_budget_unit():
+    e = Engine(cands=("H",))
+    feed(e, 10, 100, [100.1, 100.3], {"H": (Live(), STOP_PAIR, False)})
+    before = e.ledger.window_count(T0 + 10 * 60_000 + 60_000)
+    got = []
+    for b in candle(11, 100.2, [100.9, 101.1, 98.8]):                                            # the last tick crosses the other level: CANCEL SETUP and the simulated STOP in ONE tick
+        got += e.tick(b, t_ms=T0 + 11 * 60_000 + len(got) * 10).alerts
+    last_tick = [a for a in got if a.event in ("CANCEL SETUP", "STOP REACHED")]
+    assert [a.event for a in last_tick] == ["CANCEL SETUP", "STOP REACHED"] and len({a.delivery for a in last_tick}) == 1
+    assert e.ledger.window_count(T0 + 11 * 60_000 + 100) - before == 2                             # two deliveries in total (BUY NOW, then the consolidated cancel + stop)
 
 
 def test_developing_cooldown_and_notification_preferences():
@@ -133,7 +151,7 @@ def test_alert_timestamps_are_the_observed_ones_and_event_order_is_preserved():
     assert ev == ["BUY NOW", "CANCEL SETUP", "STOP REACHED"]                                       # entry, then the cancellation, then the simulated stop-out of the presented leg
     assert [a.obs_ms for a in got] == sorted(a.obs_ms for a in got) and got[0].obs_ms == T0 + 777_000 + 1 * 1111 and got[0].obs_ms != T0 + 11 * 60_000
     assert [a.seq for a in got] == sorted(a.seq for a in got) and len({a.id for a in got}) == 3
-    assert e.ledger.presented == {"H-1"}
+    assert e.ledger.presented == {uid("H", 10, "X")}
 
 
 def test_historical_state_is_reproducible_but_produces_no_observed_events():

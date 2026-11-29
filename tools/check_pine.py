@@ -47,9 +47,32 @@ def _strip_code(line: str) -> str:
     return "".join(out)
 
 
+def _mask(code: str) -> str:
+    """replace the CONTENT of string literals by '_' (same length): words like "alert()" inside a message are not code."""
+    out, in_s, esc = [], False, False
+    for ch in code:
+        if in_s:
+            if esc:
+                esc = False
+                out.append("_")
+            elif ch == "\\":
+                esc = True
+                out.append("_")
+            elif ch == '"':
+                in_s = False
+                out.append(ch)
+            else:
+                out.append("_")
+        else:
+            if ch == '"':
+                in_s = True
+            out.append(ch)
+    return "".join(out)
+
+
 def _calls(text: str):
     """yield (line_no, name, [arg strings]) for every `name(...)` call (strings and nesting respected)."""
-    code = "\n".join(_strip_code(l) for l in text.splitlines())
+    code = "\n".join(_mask(_strip_code(l)) for l in text.splitlines())
     for m in re.finditer(r"(?<![\w])((?:[a-z_]+\.)?[a-zA-Z_][\w]*)\s*\(", code):
         i, depth, args, cur, in_s, esc = m.end(), 1, [], [], False, False
         while i < len(code) and depth:
@@ -164,7 +187,7 @@ def lint(text: str, kind: str) -> list[str]:
                 errs.append(f"line {i}: request.security without explicit lookahead")
             if "lookahead_on" in l and not re.search(r"\)\s*\[1\]\s*,\s*lookahead", l) and not re.search(r"\w\[1\]\s*,\s*lookahead", l):
                 errs.append(f"line {i}: lookahead_on without a [1]-shifted expression (repaint risk)")
-        code = l.split("//")[0]
+        code = _mask(_strip_code(l))
         for pat, why in ((r"//@version=5", "v5 header"), (r"(?<![\w.])security\(", "legacy security() call"),
                          (r"calc_on_every_tick\s*=\s*true", "calc_on_every_tick=true"), (r"process_orders_on_close\s*=\s*true", "process_orders_on_close=true")):
             if re.search(pat, l):
@@ -194,8 +217,10 @@ def lint(text: str, kind: str) -> list[str]:
     if kind == "indicator":
         if not re.search(r'indicator\("APEX Intelligence Indicator \[EXPERIMENTAL\]"', t):
             errs.append("indicator title must carry [EXPERIMENTAL]")
-        if "alertcondition(" not in t or "alert(" not in t:
+        if "alert(" not in t:
             errs.append("alerts missing")
+        if re.search(r"(?<![\w.])alertcondition\(", "\n".join(l.split("//")[0] for l in lines)):
+            errs.append("alertcondition() bypasses the event ledger (de-duplication, budget, ids): the ONE production alert is 'Any alert() function call'")
         if "if barstate.islast and showDash" not in t:
             errs.append("dashboards missing")
         # APEX Intelligence v3 rules (research/20): separate candidate machines / adoption / position / arbitration / ledger; hard risk block; named objects; no history by default

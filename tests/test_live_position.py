@@ -1,6 +1,6 @@
 """APEX position module + separation of opportunity / selected opportunity / position / event delivery (research/20 P0-6, P1-8): only a PRESENTED setup can become a simulated
 position, a new candidate or a risk block can never hide a monitored position or its exit events, ghost trades are impossible, management rules are conservative."""
-from _live_util import MKT_LONG, NL, ONE_LONG, STOP_PAIR, bar, candle
+from _live_util import MKT_LONG, NL, ONE_LONG, STOP_PAIR, bar, candle, uid
 
 from live import position as PO
 from live.engine import Engine
@@ -24,19 +24,19 @@ def names(a):
 def test_a_presented_market_setup_becomes_a_simulated_position_and_reaches_its_target():
     e = Engine(cands=("E2",))
     a = run_candle(e, 10, 99.5, [99.8, 100.0], {"E2": (Live(), MKT_LONG, False)})
-    assert names(a) == ["BUY NOW"] and e.ledger.presented == {"E2-1"}
+    assert names(a) == ["BUY NOW"] and e.ledger.presented == {uid("E2", 10)}
     assert e.pos is None                                                                              # the fill (next open) is not known yet
     a = run_candle(e, 11, 100.1, [100.4, 101.0, 100.8])
-    assert e.pos is not None and e.pos.setup_id == "E2-1" and e.pos.entry == 100.1 and e.pos.observed
+    assert e.pos is not None and e.pos.setup_id == uid("E2", 10) and e.pos.entry == 100.1 and e.pos.observed
     a = run_candle(e, 12, 100.8, [102.0, 104.2, 103.9])                                              # target 104 touched
-    assert names(a) == ["TARGET REACHED"] and a[0].setup_id == "E2-1"
+    assert names(a) == ["TARGET REACHED"] and a[0].setup_id == uid("E2", 10)
 
 
 def test_ghost_trades_are_impossible_an_opportunity_that_was_never_presented_is_never_managed():
     e = Engine(cands=("A", "H"))
     run_candle(e, 10, 100, [100.1, 100.3], {"A": (Live(), Arm("STOP", expiry=3, hold=16, long=(101.0, 99.0, 105.0)), False), "H": (Live(), Arm("STOP", expiry=3, hold=16, short=(99.0, 101.0, 95.0)), False)})
     shown = []
-    for i, path in ((11, [100.5, 101.1, 101.0]), (12, [101.0, 102.0, 105.5]), (13, [105.0, 104.0, 99.0])):
+    for i, path in ((11, [100.5, 101.1, 101.0]), (12, [101.0, 102.0, 105.5]), (13, [105.0, 104.0, 103.0])):
         for b in candle(i, 100.2 if i == 11 else path[0], path):
             r = e.tick(b, t_ms=T0 + i * 60_000)
             shown.append((i, r.display.state, [a.event for a in r.alerts]))
@@ -57,7 +57,7 @@ def test_a_new_candidate_never_hides_a_monitored_position_and_its_exit_is_delive
     assert r.display.state == S.MANAGE and r.display.cand == "E2" and "another setup" in r.display.secondary or r.display.state == S.MANAGE
     assert e.m["H"].state == S.NO_TRADE and "already being monitored" in e.m["H"].reason             # not tradable (no pyramiding) - and never a fresh BUY NOW
     out = run_candle(e, 15, 100.3, [100.0, 97.9, 98.1], blocked="internal daily stop reached")      # risk gate blocked + stop hit: the exit event is NOT hidden
-    assert names(out) == ["STOP REACHED"] and out[0].setup_id == "E2-1"
+    assert names(out) == ["STOP REACHED"] and out[0].setup_id == uid("E2", 10)
 
 
 def test_a_suppressed_candidate_does_not_reappear_as_a_fresh_entry_unless_it_passes_the_current_checks():
@@ -71,7 +71,7 @@ def test_a_suppressed_candidate_does_not_reappear_as_a_fresh_entry_unless_it_pas
     for i in (12, 13):
         run_candle(e, i, 101.0, [101.0, 101.0])
     out = run_candle(e, 14, 101.5, [102.0, 103.1, 103.0])
-    assert names(out) == ["BUY NOW"] and out[0].setup_id == "H-1"
+    assert names(out) == ["BUY NOW"] and out[0].setup_id == uid("H", 10)
 
 
 def test_position_management_rules_are_conservative():
@@ -118,3 +118,16 @@ def test_whipsaw_after_the_first_leg_was_presented_closes_the_loop_with_a_simula
     for b in candle(11, 100.2, [100.9, 101.1, 100.0, 98.8, 99.8]):
         a += e.tick(b, t_ms=T0 + 11 * 60_000 + len(a)).alerts
     assert names(a) == ["BUY NOW", "CANCEL SETUP", "STOP REACHED"]
+
+
+def test_observed_position_management_is_driven_by_the_tracker_and_clock_exits_need_a_confirmed_bar():
+    trk = PO.Track("U", 10, 1, 98.0, 104.0, "H", "STOP", 16, 100.0, entry=100.0, entry_idx=10)
+    pos = PO.adopt_track(trk, True)
+    assert PO.step(pos, bar(11, 100, 101, 99.5, 100.5, conf=False), "research end-of-day flat", trk=trk).state == S.MANAGE      # unfinished bar: no clock exit
+    assert PO.step(pos, bar(11, 100, 101, 99.5, 100.5, conf=True), "research end-of-day flat", trk=trk).reason == "research end-of-day flat"
+    trk.update(bar(11, 100, 101, 97.9, 98.0, conf=False))                                                                        # observed stop touched
+    assert trk.first == "stop" and not trk.amb
+    assert PO.step(pos, bar(11, 100, 101, 100.5, 100.5), "", trk=trk).state == S.STOP_REACHED                                    # a later recovery cannot erase it
+    t2 = PO.Track("U", 10, 1, 98.0, 104.0)
+    t2.update(bar(10, 100, 101, 99, 100.0)); assert (t2.lo, t2.hi) == (100.0, 100.0)                                              # the trigger candle contributes only the observed tick
+    t2.update(bar(11, 100, 104.5, 97.5, 100.0)); assert t2.first == "stop" and t2.amb                                              # a later candle touching both: stop first (conservative)

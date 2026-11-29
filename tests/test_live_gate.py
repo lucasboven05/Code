@@ -5,7 +5,7 @@ import pytest
 from live.journal import metrics, parse, parse_line, report
 from live.risk_gate import STALE_HOURS, gate, lots, plan_size
 
-OK = dict(balance=10000.0, day_start_balance=10000.0, stamp_age_hours=1.0)
+OK = dict(balance=10000.0, day_start_balance=10000.0, stamp_age_hours=1.0, reset_confirmed=True)
 
 
 def g(**kw):
@@ -74,15 +74,15 @@ def line(cand, setup, ev, obs_min, d=0, ref=0.0, stop=0.0, tgt=0.0, entry="-", b
 
 
 def test_journal_v2_parse_observed_time_and_metrics():
-    txt = "\n".join([line("H", "H-w5", "PREPARE TO BUY", 3, bar_min=0), line("H", "H-1", "WAIT FOR ENTRY", 15, 1, 101, 99, 105),
-                    line("H", "H-1", "BUY NOW", 30, 1, 101, 99, 105, "101.0"), line("H", "H-1", "TARGET REACHED", 90, 1, 101, 99, 105, "101.0"),
+    txt = "\n".join([line("H", "XAUUSD@H@15m@w5", "PREPARE TO BUY", 3, bar_min=0), line("H", "XAUUSD@H@15m@600000@X", "WAIT FOR ENTRY", 15, 1, 101, 99, 105),
+                    line("H", "XAUUSD@H@15m@600000@X", "BUY NOW", 30, 1, 101, 99, 105, "101.0"), line("H", "XAUUSD@H@15m@600000@X", "TARGET REACHED", 90, 1, 101, 99, 105, "101.0"),
                     line("E2", "E2-w9", "PREPARE TO SELL", 5), line("E2", "E2-w9", "OPPORTUNITY WITHDRAWN", 20),
                     line("H", "H-2", "WAIT FOR ENTRY", 200, 1, 101, 99, 105), line("H", "H-2", "CANCEL SETUP", 245),
-                    line("H", "H-3", "WAIT FOR ENTRY", 300, 1, 101, 99, 105), line("H", "H-3", "BUY NOW", 315, 1, 101, 99, 105, "101.0"), line("H", "H-3", "STOP REACHED", 330, 1, 101, 99, 105, "101.0"),
+                    line("H", "XAUUSD@H@15m@3000000@L", "WAIT FOR ENTRY", 300, 1, 101, 99, 105), line("H", "XAUUSD@H@15m@3000000@L", "BUY NOW", 315, 1, 101, 99, 105, "101.0"), line("H", "XAUUSD@H@15m@3000000@L", "STOP REACHED", 330, 1, 101, 99, 105, "101.0"),
                     "garbage", "APEXJ|9|bad", "APEXJ|2|short"])
     ev = parse(txt)
     assert len(ev) == 11 and parse_line("APEXJ|2|a|b") is None
-    assert ev[0].setup == "H-w5" and ev[0].obs_ms == 3 * 60_000 + 7000 and ev[0].t_ms == 0                # the OBSERVED time is kept apart from the candle time
+    assert ev[0].setup == "XAUUSD@H@15m@w5" and ev[0].obs_ms == 3 * 60_000 + 7000 and ev[0].t_ms == 0                # the OBSERVED time is kept apart from the candle time
     m = metrics(ev, cost_r=0.1)
     assert m["setups"] == 3 and m["preparations"] == 2 and m["prep_to_setup_conversion"] == 0.5 and m["withdrawn_warnings"] == 1
     assert m["median_lead_minutes"] == pytest.approx(12.0)                                              # observed 3 min -> observed 15 min

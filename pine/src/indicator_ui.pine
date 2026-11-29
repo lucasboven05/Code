@@ -238,6 +238,7 @@ plotshape(showHist and not isResearch and anyArmS, "armed short (history)", shap
 bgcolor(isResearch and biasA > 0 and biasB >= 0 ? color.new(color.green, 94) : isResearch and biasA < 0 and biasB <= 0 ? color.new(color.red, 94) : na)
 
 // ==== EVENT LEDGER (varip) BEGIN - logic. Reference: src/live/events.py (tested). Observed live events only; history never alerts; nothing is reconstructed.
+// "requested" is all this code can claim: calling alert() is not proof that TradingView delivered it (it may drop, delay or merge alerts).
 varip bool a_init = false
 varip string a_curId = ""
 varip string a_curEv = ""
@@ -251,9 +252,9 @@ varip bool a_devEmitted = false
 varip string a_lastDevKey = ""
 varip int a_lastDevBar = -1000000
 varip string a_counts = "|"
-varip int a_win0 = 0
-varip int a_cnt = 0
+varip string a_sent = "|"               // timestamps (ms) of the alert() calls inside the ROLLING 3-minute window: they expire one by one (a true sliding window)
 varip int a_seq = 0
+varip int a_calls = 0
 varip int a_dropRate = 0
 varip int a_dropFlap = 0
 varip int a_dropCool = 0
@@ -285,6 +286,21 @@ f_cntSet(string s, string key, int n) =>
         cut = str.pos(tail, "|")
         out := "|" + (na(cut) ? "" : str.substring(tail, cut + 1))
     out
+f_winPrune(string s, int now) =>
+    arr = str.split(s, "|")
+    string out = "|"
+    for k = 0 to arr.size() - 1
+        tk = arr.get(k)
+        if tk != "" and now - int(str.tonumber(tk)) < 180000
+            out := out + tk + "|"
+    out
+f_winCount(string s) =>
+    arr = str.split(s, "|")
+    int n = 0
+    for k = 0 to arr.size() - 1
+        if arr.get(k) != ""
+            n += 1
+    n
 f_isLow(string ev) =>
     ev == "WATCHING" or ev == "PREPARE TO BUY" or ev == "PREPARE TO SELL" or ev == "WAIT FOR CONFIRMATION" or ev == "OPPORTUNITY WITHDRAWN"
 f_prefOn(string ev) =>
@@ -297,10 +313,11 @@ if dState != ST_SCAN and dState != ST_MANAGE and not dPos and not (dState == ST_
         dispEv := dAvail ? ST_NAMES.get(dState) : "ENTRY UNAVAILABLE"
     else
         dispEv := ST_NAMES.get(dState)
-posIdent = pv.on and pv.st != ST_MANAGE ? dId + "#" + ST_NAMES.get(pv.st) : ""
+// the position stream is built from the STORED position (its own identity), never from the dashboard focus
+posIdent = pv.on and pv.st != ST_MANAGE ? pv.uid + "#" + ST_NAMES.get(pv.st) : ""
 dispDev = dState >= ST_WATCH and dState <= ST_WAITCONF
 bool isRt = barstate.isrealtime
-// requests are built in the ORDER events happened (withdrawal, display transition, position), then delivered in that order
+// requests are built in the ORDER events happened (withdrawal, display transition, position); they are delivered together in ONE alert() call, in that order
 array<string> rqEv = array.new_string()
 array<string> rqId = array.new_string()
 array<string> rqCand = array.new_string()
@@ -327,7 +344,10 @@ f_req(string ev, string id, string cand, string base, string note, string tag, i
     0
 evHead = f_headline(dState, hasFocus, dWhy)
 evLev = f_levelsTxt()
-evRisk = (dState == ST_BUY or dState == ST_SELL or dState == ST_WAITENTRY) and hasFocus ? " | risk " + f_riskTxt() + " | net R:R " + f_rrTxt() : ""
+// a trigger is either an ACCOUNT-APPROVED entry (verified, fresh risk data) or a MARKET TRIGGER that is explicitly NOT account-approved (no lot size is shown)
+evClass = dApproved ? "ACTIONABLE ENTRY (account-approved, experimental)" : "MARKET TRIGGER - NOT account-approved (" + blockTxt + ")"
+evRisk = (dState == ST_BUY or dState == ST_SELL or dState == ST_WAITENTRY) and hasFocus ? (dApproved or dState == ST_WAITENTRY ? " | risk " + f_riskTxt() + " | net R:R " + f_rrTxt() : " | risk size not shown: risk data unverified | net R:R " + f_rrTxt()) : ""
+posHead = pv.st == ST_TARGET ? "Target level reached (simulated trade)." : pv.st == ST_STOP ? "Stop level reached (simulated trade)." + (pv.amb ? " Target also touched in that candle: stop assumed first." : "") : "Exit rule reached: " + pv.why
 if isRt
     if a_logBar != bar_index
         a_logBar := bar_index
@@ -346,7 +366,7 @@ if isRt
                 a_devId := ""
             else if confirmed
                 if a_devEmitted
-                    f_req("OPPORTUNITY WITHDRAWN", a_devId, f_code(a_devCand), "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | OPPORTUNITY WITHDRAWN | " + a_devId + ": the warning conditions disappeared before the candle closed. Nothing to do.", "warning withdrawn", "wd", a_devDir, na, na, na, na)
+                    f_req("OPPORTUNITY WITHDRAWN", a_devId, f_code(a_devCand), "APEX-EXP | " + syminfo.tickerid + " " + timeframe.period + " | OPPORTUNITY WITHDRAWN | " + a_devId + ": the warning conditions disappeared before the candle closed. Nothing to do.", "warning withdrawn", "wd", a_devDir, na, na, na, na)
                 a_devId := ""
         // 2) transition of the displayed event identity
         if dispEv == ""
@@ -360,6 +380,10 @@ if isRt
             a_counts := f_cntSet(a_counts, idKey, nHit)
             if dispEv == "BUY NOW" or dispEv == "SELL NOW"
                 a_presented := a_presented + dId + "|"
+                if dApproved
+                    [fok, flots, floss, fwhy] = f_plan(close, vStop)               // size and loss are FROZEN here, at the entry event (never recalculated later)
+                    a_plLots := fok ? flots : na
+                    a_plLoss := fok ? floss : na
             if dispEv == "WAIT FOR ENTRY" or dispEv == "BUY NOW" or dispEv == "SELL NOW"
                 a_known := a_known + dId + "|"
             known = str.contains(a_known, "|" + dId + "|")
@@ -370,7 +394,7 @@ if isRt
             else if dispDev
                 if a_devId != "" and a_devId != dId
                     if a_devEmitted
-                        f_req("OPPORTUNITY WITHDRAWN", a_devId, f_code(a_devCand), "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | OPPORTUNITY WITHDRAWN | " + a_devId + ": replaced by a different warning. Nothing to do.", "warning replaced", "wd", a_devDir, na, na, na, na)
+                        f_req("OPPORTUNITY WITHDRAWN", a_devId, f_code(a_devCand), "APEX-EXP | " + syminfo.tickerid + " " + timeframe.period + " | OPPORTUNITY WITHDRAWN | " + a_devId + ": replaced by a different warning. Nothing to do.", "warning replaced", "wd", a_devDir, na, na, na, na)
                     a_devId := ""
                 if a_devId == ""
                     a_devId := dId
@@ -381,30 +405,32 @@ if isRt
                 if bar_index - (a_lastDevKey == devKey ? a_lastDevBar : -1000000) < 4 and not a_devEmitted
                     a_dropCool += 1
                 else
-                    f_req(dispEv, dId, f_code(dFocus), "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | " + dShow + " | " + evHead, vWhy, "dev", dDirV, vRef, vStop, vTgt, vEntry)
+                    f_req(dispEv, dId, f_code(dFocus), "APEX-EXP | " + syminfo.tickerid + " " + timeframe.period + " | " + dShow + " | " + evHead, vWhy, "dev", dDirV, vRef, vStop, vTgt, vEntry)
             else
-                f_req(dispEv, dId, hasFocus ? f_code(dFocus) : "-", "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | " + (dispEv == "ENTRY UNAVAILABLE" ? "ENTRY NO LONGER AVAILABLE" : dShow) + " | OPPORTUNITY: " + evHead + (evLev != "" ? " | " + evLev : "") + evRisk, vWhy, "evt", dDirV, vRef, vStop, vTgt, vEntry)
-        // 3) position stream (only a position that was adopted on a LIVE bar)
+                isTrigEv = dispEv == "BUY NOW" or dispEv == "SELL NOW"
+                f_req(dispEv, dId, hasFocus ? f_code(dFocus) : "-", "APEX-EXP | " + syminfo.tickerid + " " + timeframe.period + " | " + (isTrigEv ? evClass : dispEv == "ENTRY UNAVAILABLE" ? "ENTRY NO LONGER AVAILABLE" : dShow) + " | OPPORTUNITY: " + evHead + (evLev != "" ? " | " + evLev : "") + evRisk, vWhy, "evt", dDirV, vRef, vStop, vTgt, vEntry)
+        // 3) position stream (only a position that was adopted on a LIVE bar), built from the stored position
         if posIdent == ""
             a_posIdent := ""
         else if posIdent != a_posIdent
             a_posIdent := posIdent
             if pv.obs
-                f_req(ST_NAMES.get(pv.st), dId, f_code(pv.cand), "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | " + DISP.get(pv.st) + " | SIMULATED TRADE: " + f_headline(pv.st, true, "") + " | ENTRY (simulated) " + f_px(pv.entry) + " | STOP " + f_px(pv.stop) + " | TARGET " + f_px(pv.tgt), pv.why, "pos", pv.dir, pv.entry, pv.stop, pv.tgt, pv.entry)
-// delivery: preferences, rolling alert budget, observed timestamp, distinct event id, journal line - in the order the events happened
+                f_req(ST_NAMES.get(pv.st), pv.uid, f_code(pv.cand), "APEX-EXP | " + syminfo.tickerid + " " + timeframe.period + " | " + DISP.get(pv.st) + " | SIMULATED TRADE (not your MT5 position): " + posHead + " | ENTRY (simulated) " + f_px(pv.entry) + " | STOP " + f_px(pv.stop) + " | TARGET " + f_px(pv.tgt), pv.why, "pos", pv.dir, pv.entry, pv.stop, pv.tgt, pv.entry)
+// delivery: preferences, TRUE rolling budget, ONE consolidated alert() call per tick (one budget unit), observed timestamp, distinct event ids, journal lines - in the order the events happened
 eligLine = " | ELIGIBILITY (risk data " + (na(stampAgeH) ? "never stamped" : "stamped " + str.format_time(riskStamp, "yyyy-MM-dd HH:mm", "UTC") + " UTC, " + str.tostring(stampAgeH, "#.0") + " h old at observation") + "; this alert cannot see your live equity or positions): " + eligTxt + " - " + blockTxt + " | VERIFY in MT5: equity, open positions, price and spread before acting | experimental, unvalidated; a price touch is not a fill"
+eligShort = " | ELIGIBILITY " + eligTxt + " | verify in MT5"
 if isRt and rqEv.size() > 0
+    a_sent := f_winPrune(a_sent, timenow)
+    nWin = f_winCount(a_sent)
+    string msg = ""
+    int nOk = 0
     for k = 0 to rqEv.size() - 1
         ev = rqEv.get(k)
         bool isLowEv = f_isLow(ev)
         if f_prefOn(ev)
-            if a_win0 == 0 or timenow - a_win0 > 180000
-                a_win0 := timenow
-                a_cnt := 0
-            if a_cnt >= 14 or (isLowEv and (a_cnt >= 8 or a_barLow >= 3))
+            if nWin >= 14 or (isLowEv and (nWin >= 8 or a_barLow >= 3))
                 a_dropRate += 1
             else
-                a_cnt += 1
                 a_barLow += isLowEv ? 1 : 0
                 a_seq += 1
                 if rqTag.get(k) == "dev"
@@ -414,13 +440,15 @@ if isRt and rqEv.size() > 0
                 evId = rqId.get(k) + "#" + ev + "@" + str.tostring(timenow)
                 obsTxt = str.format_time(timenow, "yyyy-MM-dd HH:mm:ss", "UTC")
                 note = str.replace_all(str.replace_all(rqNote.get(k), "|", "/"), "\n", " ")
-                jl = "APEXJ|2|" + syminfo.ticker + "|" + str.tostring(tfMin) + "|" + rqCand.get(k) + "|" + rqId.get(k) + "|" + ev + "|" + str.tostring(time) + "|" + str.tostring(timenow) + "|" + str.tostring(a_seq) + "|" + str.tostring(rqDir.get(k)) + "|" + f_px(rqRef.get(k)) + "|" + f_px(rqStop.get(k)) + "|" + f_px(rqTgt.get(k)) + "|" + f_px(rqEnt.get(k)) + "|" + note
+                jl = "APEXJ|2|" + syminfo.tickerid + "|" + str.tostring(tfMin) + "|" + rqCand.get(k) + "|" + rqId.get(k) + "|" + ev + "|" + str.tostring(time) + "|" + str.tostring(timenow) + "|" + str.tostring(a_seq) + "|" + str.tostring(rqDir.get(k)) + "|" + f_px(rqRef.get(k)) + "|" + f_px(rqStop.get(k)) + "|" + f_px(rqTgt.get(k)) + "|" + f_px(rqEnt.get(k)) + "|" + note
                 a_lastEvents := DISP.get(dState) + " (observed " + obsTxt + " UTC)"
-                alert(rqBase.get(k) + eligLine + " | observed " + obsTxt + " UTC (candle opened " + str.format_time(time, "HH:mm", "UTC") + ") | event id " + evId + " | " + jl, alert.freq_all)
+                msg := msg + (nOk > 0 ? " ||| " : "") + rqBase.get(k) + (nOk > 0 ? eligShort : eligLine) + " | observed " + obsTxt + " UTC (candle opened " + str.format_time(time, "HH:mm", "UTC") + ") | event id " + evId + " | " + jl
+                nOk += 1
+    if nOk > 0
+        a_sent := a_sent + str.tostring(timenow) + "|"
+        a_calls += 1
+        alert(msg, alert.freq_all)
 // ==== EVENT LEDGER (varip) END
-alertcondition(dispEv == "BUY NOW", "APEX LONG TRIGGERED (EXPERIMENTAL)", "APEX-EXP LONG TRIGGERED on {{ticker}} {{interval}} - open the chart for levels, risk and the permitted entry range")
-alertcondition(dispEv == "SELL NOW", "APEX SHORT TRIGGERED (EXPERIMENTAL)", "APEX-EXP SHORT TRIGGERED on {{ticker}} {{interval}} - open the chart for levels, risk and the permitted entry range")
-alertcondition(dispEv == "WAIT FOR ENTRY" or dispEv == "PREPARE TO BUY" or dispEv == "PREPARE TO SELL", "APEX prepare / pending level (EXPERIMENTAL)", "APEX-EXP preparing on {{ticker}} {{interval}} - open the chart")
 
 // ---------------------------------------------------------------- the panel (source of truth): only the rows the CURRENT state needs
 panelPosC = panelPos == "Top left" ? position.top_left : panelPos == "Bottom right" ? position.bottom_right : panelPos == "Bottom left" ? position.bottom_left : position.top_right
@@ -515,12 +543,12 @@ if barstate.islast and showDash
         if not (tfOk15 or tfOk5)
             f_row(pnl, r, "TIMEFRAME", "no candidate is registered for this chart timeframe: use 15m (H, E2, C, B, A) or 5m (D)", color.orange)
             r += 1
-        f_row(pnl, r, "ALERTS", "dropped: rate " + str.tostring(a_dropRate) + ", flapping " + str.tostring(a_dropFlap) + ", cooldown " + str.tostring(a_dropCool) + ", never shown " + str.tostring(a_dropUnann), color.gray)
+        f_row(pnl, r, "ALERTS", "alert() calls requested " + str.tostring(a_calls) + " (delivery cannot be verified); dropped: rate " + str.tostring(a_dropRate) + ", flapping " + str.tostring(a_dropFlap) + ", cooldown " + str.tostring(a_dropCool) + ", never shown " + str.tostring(a_dropUnann), color.gray)
         r += 1
     if isResearch
         f_row(resT, 0, "Candidate states", "selection: " + setupSel, color.orange)
         for i = 0 to 5
-            f_row(resT, 1 + i, CODES.get(i) + " " + PLAIN.get(i), DISP.get(mvs.get(i).st) + (mvs.get(i).st >= ST_WAITENTRY ? " [" + str.tostring(mvs.get(i).sid) + "] " + str.substring(mvs.get(i).why, 0, math.min(34, str.length(mvs.get(i).why))) : ""), f_stColor(mvs.get(i).st))
+            f_row(resT, 1 + i, CODES.get(i) + " " + PLAIN.get(i), DISP.get(mvs.get(i).st) + (mvs.get(i).st >= ST_WAITENTRY ? " " + str.substring(mvs.get(i).why, 0, math.min(34, str.length(mvs.get(i).why))) : ""), f_stColor(mvs.get(i).st))
         f_row(resT, 7, "FundingPips risk (published 2-Step rules)", "manual inputs, updated " + (na(stampAgeH) ? "never" : str.tostring(stampAgeH, "#.0") + " h ago"), staleIn ? color.red : color.orange)
         f_row(resT, 8, "Daily limit / floor (5% of higher of bal/equity)", "$" + str.tostring(dailyLimit, "#.00") + " / floor " + str.tostring(dailyFloorLvl, "#.00"), color.blue)
         f_row(resT, 9, "Equity / daily room left", "$" + str.tostring(equityNow, "#.00") + " / $" + str.tostring(dailyRemain, "#.00"), dailyRemain > 0 ? color.green : color.red)

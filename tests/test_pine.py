@@ -55,7 +55,7 @@ def test_all_six_candidates_are_individually_selectable_and_strategy_has_no_all_
 
 def test_every_required_indicator_function_is_present():
     ind = (ROOT / "pine" / "APEX_Research_Indicator.pine").read_text(encoding="utf-8")
-    for needle in ("f_bias(", "request.security(", "trendTxt", "volTxt", "label.new(", "line.new(", "box.new(", "tooltip = body", "alertcondition(", "alert(rqBase.get(k)",
+    for needle in ("f_bias(", "request.security(", "trendTxt", "volTxt", "label.new(", "line.new(", "box.new(", "tooltip = body", "alert(msg, alert.freq_all)",
                    "FundingPips risk", "dailyLimit", "floorDist", "allowedRisk", "table.new("):
         assert needle in ind, needle
 
@@ -140,13 +140,13 @@ def test_pine_ledger_constants_display_names_and_journal_v2_mirror_the_python_re
     t = _ind()
     L = Ledger()
     assert f"bar_index - (a_lastDevKey == devKey ? a_lastDevBar : -1000000) < {L.cooldown_bars}" in t
-    assert f"a_cnt >= {L.hard_cap} or (isLowEv and (a_cnt >= {L.low_cap} or a_barLow >= {L.per_bar_low}))" in t and f"timenow - a_win0 > {L.win_ms}" in t
+    assert f"nWin >= {L.hard_cap} or (isLowEv and (nWin >= {L.low_cap} or a_barLow >= {L.per_bar_low}))" in t and f"now - int(str.tonumber(tk)) < {L.win_ms}" in t      # a TRUE rolling window
     assert f"nHit > {L.max_repeats} or (dispDev and nHit > 1)" in t
     arr = re.search(r'var array<string> DISP = array\.from\(([^)]*)\)', t).group(1)
     assert [x.strip().strip('"') for x in arr.split(",")] == [DISPLAY[S(i)] for i in range(15)]
     p = Params()
     assert p.exec_window == 2 and re.search(r'execWin\s*= input\.int\(2,', t) and re.search(r'tolAtr\s*= input\.float\(0\.25,', t)
-    jl = 'jl = "APEXJ|2|" + syminfo.ticker + "|" + str.tostring(tfMin) + "|" + rqCand.get(k) + "|" + rqId.get(k) + "|" + ev + "|" + str.tostring(time) + "|" + str.tostring(timenow) + "|" + str.tostring(a_seq) + "|" + str.tostring(rqDir.get(k))'
+    jl = 'jl = "APEXJ|2|" + syminfo.tickerid + "|" + str.tostring(tfMin) + "|" + rqCand.get(k) + "|" + rqId.get(k) + "|" + ev + "|" + str.tostring(time) + "|" + str.tostring(timenow) + "|" + str.tostring(a_seq) + "|" + str.tostring(rqDir.get(k))'
     assert jl in t                                                                                   # field order = parser field order
     e = parse_line("APEX-EXP | ... | APEXJ|2|XAUUSD|15.0|H|H-3|BUY NOW|1700000000000|1700000012345|7|1|2000.10|1999.00|2002.30|2000.10|level reached")
     assert e is not None and e.cand == "H" and e.setup == "H-3" and e.event == "BUY NOW" and e.obs_ms == 1700000012345 and e.t_ms == 1700000000000 and e.seq == 7 and e.entry == 2000.10
@@ -158,9 +158,12 @@ def test_alert_architecture_one_ledger_freq_all_with_deduplication_and_varip_onl
     begin = next(i for i, l in enumerate(lines) if "EVENT LEDGER (varip) BEGIN - logic" in l)
     end = next(i for i, l in enumerate(lines) if i > begin and "EVENT LEDGER (varip) END" in l)
     inside = "\n".join(lines[begin:end])
-    assert inside.count("alert(") == 1 and "alert.freq_all" in inside and "alert.freq_once_per_bar" not in t
-    outside = "\n".join(lines[:begin] + lines[end:])
-    assert "alert(" not in outside.replace("alertcondition(", "") and "alert.freq_all" not in outside.replace("// ", "")
+    import re as _re0
+    code_inside = _re0.sub(r'"(?:[^"\\]|\\.)*"', '""', "\n".join(l.split("//")[0] for l in inside.splitlines()))
+    assert len(_re0.findall(r"(?<![\w.])alert\(", code_inside)) == 1 and "alert.freq_all" in inside and "alert.freq_once_per_bar" not in t
+    import re as _re
+    outside = _re.sub(r'"(?:[^"\\]|\\.)*"', '""', "\n".join(l.split("//")[0] for l in lines[:begin] + lines[end:]))
+    assert "alert(" not in outside.replace("alertcondition(", "") and "alert.freq_all" not in outside and "alertcondition(" not in outside
     code = [l.split("//")[0] for l in lines]
     varip_lines = [i for i, l in enumerate(code) if "varip " in l]
     declared = [i for i, l in enumerate(lines) if "EVENT LEDGER (varip) BEGIN" in l or "EVENT LEDGER (varip) END" in l]
@@ -212,9 +215,22 @@ def test_candidate_machine_uses_frozen_levels_and_rechecks_the_gate_at_every_ent
     t = _ind()
     assert "q_tol := tolAtr * atr14" in t and "(ent - ref) * d > tol" in t and "(price - ref) * d > tol" in t                           # tolerance frozen at arming, applied to the frozen reference
     assert "q_farL := pFarL" in t and "close < q_farL" in t and "0.25 * atrNow" not in t                                              # far-edge invalidation uses the frozen zone edge, not a live ATR
-    assert t.count('"RISK BLOCKED: " + blk') >= 2 and "[aok, aperm, awhy] = f_avail(" in t                                           # gate at the trigger and in the continuous check
-    assert "adopted = posOpenC" in t and "POSITION_OPEN" in t                                                                           # a monitored position blocks NEW entries but never its own management
-    assert "nOpp > 1" in t and "(mi.avail and nOpp == 1)" in t and "pres = str.contains(a_presented" in t                              # only PRESENTED setups can become simulated positions
+    assert t.count('"RISK BLOCKED: " + blk') >= 2 and "[aok, aperm, awhy] = f_avail(" in t and "blocked != \"\"" in t                   # gate at arming, at the pending trigger and in the continuous check
+    assert "bool handed = pHandedUid" in t and "POSITION_OPEN" in t                                                                       # a monitored position blocks NEW entries but never its own management
+    assert "nOpp > 1" in t and "mi.avail and nOpp == 1" in t and 'str.contains(a_presented, "|" + t_uid + "|")' in t                      # only PRESENTED setups can become simulated positions (live: from the tracker)
+
+
+def test_v4_observed_chronology_and_identity_in_the_pine_text():
+    t = _ind()
+    assert "varip string t_uid" in t and "float xLo = useObs ? pObsLo : (pObserved ? close : math.min(q_lo, curLo))" in t                  # live extremes = observed since the trigger tick; history conservative
+    assert "curLo = idx > q_trig or q_kd != \"MKT\" ? low : 1e18" in t                                                                   # a candle-close signal has NO extremes from its own candle
+    assert "bool longFirst = (useObs and pObsDir != 0) ? pObsDir > 0" in t                                                                # live OCO: the OBSERVED first leg, never the leg nearer the open
+    assert 'q_uid := pIdent + "@" + str.tostring(time) + "@"' in t and "syminfo.tickerid + \"@\" + code" in t and "bar_index" not in t.split("f_ident(string code) =>")[1].split("\n")[1]   # provider:symbol@candidate@timeframe@setup time@legs
+    assert "pv.uid + \"#\" + ST_NAMES.get(pv.st)" in t and "mvs.get(i).uid == pv.uid" in t                                               # position identity independent of the dashboard focus
+    assert "adoptLive = not posAnyC and presTrk and not na(t_entry)" in t and "obsMode = o_obs and pTrkUid" in t
+    assert "floorDist = math.min(equityNow, curBal) - floorLvl" in t and "resetConfirmed" in t and "ctxUnverified" in t and "dApproved" in t
+    assert "alertcondition(" not in t and t.count("alert(msg, alert.freq_all)") == 1                                                       # ONE production alert: 'Any alert() function call'
+    assert "Nasdaq contract size must be entered" in t and "tick value / tick size imply a different contract size" in t and "required margin exceeds the margin cap" in t
 
 
 def test_the_lint_enforces_the_intelligence_rules():
