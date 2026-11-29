@@ -53,7 +53,9 @@ def lint(text: str, kind: str) -> list[str]:
         # APEX Intelligence rules (research/19): one 15-state machine per candidate, abstaining arbitration, transition alerts, hard risk block, journal line
         for need, why in (("f_mach(", "state machine missing"), ("nAct > 1", "abstaining arbitration missing"), ("ST_NOTRADE", "NO TRADE state missing"),
                           ("APEXJ|1|", "journal line missing"), ("alert.freq_once_per_bar", "transition alerts missing"), ("staleIn", "stale-input block missing"),
-                          ('"SIMPLE (autopilot analysis)"', "SIMPLE default mode missing"), ("specsVerified", "verified-specs size rule missing"), ("ctxBlocked", "risk gate not wired into the machine")):
+                          ('input.string("SIMPLE", "Display mode", options=["SIMPLE", "STANDARD", "RESEARCH"]', "SIMPLE/STANDARD/RESEARCH modes (SIMPLE default) missing"),
+                          ("showHist   = input.bool(false", "historical markers must be OFF by default"), ('"ENTRY: "', "entry lines must be named"), ('"STOP "', "stop lines must be named"),
+                          ('"TARGET "', "target lines must be named"), ("refUpN.get(dFocus)", "reference levels must be named"), ("DISP.get(", "plain-language state names missing"), ("specsVerified", "verified-specs size rule missing"), ("ctxBlocked", "risk gate not wired into the machine")):
             if need not in t:
                 errs.append(why)
         if "alert.freq_all" in t:

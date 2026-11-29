@@ -1,22 +1,27 @@
 
 // ===================================================================================================================
-// INDICATOR USER INTERFACE (EXPERIMENTAL): SIMPLE / EXPERT / RESEARCH display, focus-setup levels, transition alerts. Signals exist ONLY on confirmed bars;
-// BUY NOW / SELL NOW describe a price interaction with a pre-established level (or a confirmed candle close), NEVER a broker fill.
+// INDICATOR USER INTERFACE (EXPERIMENTAL): ONE compact panel is the source of truth; the chart shows ONLY the current setup, every object named.
+// Colour language: GREEN = bullish / target, RED = bearish / stop, ORANGE = prepare / watch / trigger level, GRAY = reference / inactive, BLUE = information / management.
+// Signals exist ONLY on confirmed bars; BUY NOW / SELL NOW describe a price interaction with a pre-established level (or a confirmed candle close), NEVER a broker fill.
 // ===================================================================================================================
-showLevels = input.bool(true, "Show entry / stop / target lines of the focus setup", group=G_UI)
-showZones  = input.bool(true, "RESEARCH mode: show zones / boxes (A, C)", group=G_UI)
-showDash   = input.bool(true, "Show the dashboard", group=G_UI)
-showHist   = input.bool(true, "Mark historical armed setups with a small triangle (review only)", group=G_UI)
+G_VIS = "0b Panel and chart"
+showDash   = input.bool(true, "Show the panel", group=G_VIS)
+panelPos   = input.string("Top right", "Panel position", options=["Top right", "Top left", "Bottom right", "Bottom left"], group=G_VIS)
+panelSize  = input.string("Small", "Panel text size (Tiny suits phones)", options=["Tiny", "Small", "Normal"], group=G_VIS)
+showLevels = input.bool(true, "Chart: show the current setup's ENTRY / STOP / TARGET lines (each named)", group=G_VIS)
+showRefs   = input.bool(true, "Chart: show the named trigger / reference levels while the setup is forming", group=G_VIS)
+showZones  = input.bool(true, "Chart: show the zone box for imbalance / squeeze setups (STANDARD and RESEARCH)", group=G_VIS)
+showHist   = input.bool(false, "Chart: mark HISTORICAL armed setups (off by default; RESEARCH mode always shows its classic labels)", group=G_VIS)
 G_AL = "13 Notifications (preferences are applied when an alert is CREATED - delete and recreate alerts after changing them)"
 nWatch     = input.bool(true, "WATCHING", group=G_AL)
-nPrep      = input.bool(true, "PREPARE TO BUY / SELL and WAIT FOR CONFIRMATION", group=G_AL)
+nPrep      = input.bool(true, "PREPARE LONG / SHORT and WAIT FOR CLOSE", group=G_AL)
 nWaitEntry = input.bool(true, "WAIT FOR ENTRY (a confirmed pending level exists)", group=G_AL)
 nTrigger   = input.bool(true, "BUY NOW / SELL NOW", group=G_AL)
 nMissed    = input.bool(true, "ENTRY MISSED", group=G_AL)
-nCancel    = input.bool(true, "CANCEL SETUP", group=G_AL)
+nCancel    = input.bool(true, "CANCELLED", group=G_AL)
 nExit      = input.bool(true, "EXIT SIGNAL", group=G_AL)
-nTarget    = input.bool(true, "TARGET REACHED", group=G_AL)
-nStop      = input.bool(true, "STOP REACHED", group=G_AL)
+nTarget    = input.bool(true, "TARGET HIT", group=G_AL)
+nStop      = input.bool(true, "STOP HIT", group=G_AL)
 nBlocked   = input.bool(true, "RISK BLOCKED (a setup appeared but the risk / cost gate refused it)", group=G_AL)
 
 // ---------------------------------------------------------------- text helpers
@@ -25,36 +30,38 @@ f_px(float x) =>
 f_dirTxt(int d) =>
     d > 0 ? "BUY" : d < 0 ? "SELL" : "-"
 f_kindTxt(string k, int d) =>
-    k == "STOP" ? (d > 0 ? "buy-stop" : "sell-stop") : k == "LMT" ? (d > 0 ? "buy-limit" : "sell-limit") : "market order"
+    k == "STOP" ? (d > 0 ? "buy-stop" : "sell-stop") : k == "LMT" ? (d > 0 ? "buy-limit" : "sell-limit") : "market"
 f_stColor(int s) =>
-    s == ST_BUY ? color.green : s == ST_SELL ? color.red : s == ST_WAITENTRY ? color.blue : s == ST_MANAGE ? color.teal : s == ST_TARGET ? color.green : s == ST_STOP ? color.red : s == ST_MISSED or s == ST_CANCEL or s == ST_EXIT ? color.orange : s == ST_NOTRADE ? color.maroon : s == ST_PREP_BUY or s == ST_PREP_SELL or s == ST_WAITCONF ? color.purple : s == ST_WATCH ? color.gray : color.new(color.gray, 40)
+    s == ST_BUY ? color.green : s == ST_SELL ? color.red : s == ST_TARGET ? color.green : s == ST_STOP ? color.red : s == ST_MANAGE or s == ST_EXIT ? color.blue : s == ST_WAITENTRY or s == ST_PREP_BUY or s == ST_PREP_SELL or s == ST_WAITCONF or s == ST_WATCH ? color.orange : color.gray
 f_lotsTxt(float entry, float stp) =>
-    specsVerified ? (f_lots(entry, stp, allowedRisk) >= lotMin ? str.tostring(f_lots(entry, stp, allowedRisk), "#.00") + " lots" : "NO TRADE (minimum lot exceeds the risk budget)") : "size: verify specs first"
+    specsVerified ? (f_lots(entry, stp, allowedRisk) >= lotMin ? str.tostring(f_lots(entry, stp, allowedRisk), "#.00") + " lots" : "NO TRADE: minimum lot exceeds the risk budget") : "size: verify specs first"
 f_riskTxt(MV m) =>
-    base = "risk $" + str.tostring(allowedRisk, "#.00") + " (" + str.tostring(riskPct, "#.##") + "% nominal)"
+    base = "$" + str.tostring(allowedRisk, "#.00") + " (" + str.tostring(riskPct, "#.##") + "%)"
     one = (m.oL and not m.oS) or (m.oS and not m.oL) or m.dir != 0
     px0 = m.dir != 0 ? (na(m.entry) ? m.ref : m.entry) : (m.oL ? m.xL : m.xS)
     st0 = m.dir != 0 ? m.stop : (m.oL ? m.sL : m.sS)
-    one ? base + ", " + f_lotsTxt(px0, st0) : base + ", size set when a level triggers"
+    one ? base + " - " + f_lotsTxt(px0, st0) : base + " - size set when a level triggers"
 f_rrTxt(MV m) =>
     string t = ""
     if m.dir != 0
-        t := str.tostring(f_netRR(na(m.entry) ? m.ref : m.entry, m.stop, m.tgt, m.dir, estCost), "#.0#") + " (after est. costs " + str.tostring(estCost, format.mintick) + ")"
+        t := str.tostring(f_netRR(na(m.entry) ? m.ref : m.entry, m.stop, m.tgt, m.dir, estCost), "#.0#") + " after est. costs"
     else
         if m.oL
             t := "buy " + str.tostring(f_netRR(m.xL, m.sL, m.gL, 1, estCost), "#.0#")
         if m.oS
             t := t + (t == "" ? "" : " / ") + "sell " + str.tostring(f_netRR(m.xS, m.sS, m.gS, -1, estCost), "#.0#")
     t
-f_levels(MV m) =>
+// one value per leg: w = 0 entry, 1 stop, 2 target (a pending OCO pair shows both legs)
+f_pair(MV m, int w) =>
+    xl = w == 0 ? m.xL : w == 1 ? m.sL : m.gL
+    xs = w == 0 ? m.xS : w == 1 ? m.sS : m.gS
+    (m.oL and m.oS) ? "BUY " + f_px(xl) + "  |  SELL " + f_px(xs) : m.oL ? f_px(xl) : f_px(xs)
+f_entryTxt(MV m) =>
     string t = ""
     if m.st == ST_WAITENTRY
-        if m.oL
-            t := "BUY " + f_kindTxt(m.kind, 1) + " " + f_px(m.xL) + " stop " + f_px(m.sL) + " target " + f_px(m.gL)
-        if m.oS
-            t := t + (t == "" ? "" : " | ") + "SELL " + f_kindTxt(m.kind, -1) + " " + f_px(m.xS) + " stop " + f_px(m.sS) + " target " + f_px(m.gS)
+        t := (m.oL and m.oS ? "" : f_dirTxt(m.oL ? 1 : -1) + " " + f_kindTxt(m.kind, m.oL ? 1 : -1) + " ") + f_pair(m, 0)
     else if m.dir != 0
-        t := f_dirTxt(m.dir) + " " + f_kindTxt(m.kind, m.dir) + " ref " + f_px(m.ref) + (na(m.entry) ? "" : " simulated entry " + f_px(m.entry)) + " stop " + f_px(m.stop) + " target " + f_px(m.tgt)
+        t := f_dirTxt(m.dir) + " " + (na(m.entry) ? "next open (ref " + f_px(m.ref) + ")" : f_px(m.entry)) + "; skip beyond " + f_px(m.ref + m.dir * tolAtr * atr14)
     t
 f_headline(int s, MV m, bool hasF, string why0) =>
     string t = ""
@@ -62,23 +69,23 @@ f_headline(int s, MV m, bool hasF, string why0) =>
     if s == ST_SCAN
         t := "Nothing to do. No setup."
     else if s == ST_WATCH
-        t := "Watching: conditions are forming. Nothing to do yet."
+        t := "Conditions are forming. Nothing to do yet."
     else if s == ST_PREP_BUY
-        t := "Prepare to BUY. Do not enter yet - wait for the trigger."
+        t := "Get ready to BUY. Do not enter yet."
     else if s == ST_PREP_SELL
-        t := "Prepare to SELL. Do not enter yet - wait for the trigger."
+        t := "Get ready to SELL. Do not enter yet."
     else if s == ST_WAITCONF
         t := "Wait for this candle to CLOSE before acting."
     else if s == ST_WAITENTRY
-        t := "Pending order level armed, not triggered. Valid for " + str.tostring(math.max(0, m.born + m.expiry - bar_index)) + " more bar(s)."
+        t := "Pending level armed, not triggered. " + str.tostring(math.max(0, m.born + m.expiry - bar_index)) + " bar(s) left."
     else if s == ST_BUY or s == ST_SELL
-        t := (s == ST_BUY ? "BUY NOW" : "SELL NOW") + (m.kind == "MKT" ? " (candle closed). " : " (level reached). ") + "Verify in MT5; skip if price is already beyond " + rng + "."
+        t := (s == ST_BUY ? "BUY NOW" : "SELL NOW") + (m.kind == "MKT" ? " (candle closed). " : " (level reached). ") + "Verify in MT5; skip if beyond " + rng + "."
     else if s == ST_MISSED
-        t := "Entry missed - do not chase this setup. " + m.why
+        t := "Do not chase. " + m.why
     else if s == ST_MANAGE
-        t := "Trade in progress (simulated). Rules only: stop " + f_px(m.stop) + ", target " + f_px(m.tgt) + ", no early moves."
+        t := "Simulated trade running. Rules only, no early moves."
     else if s == ST_EXIT
-        t := "Exit signal: " + m.why
+        t := "Exit: " + m.why
     else if s == ST_TARGET
         t := "Target level reached."
     else if s == ST_STOP
@@ -86,37 +93,93 @@ f_headline(int s, MV m, bool hasF, string why0) =>
     else if s == ST_CANCEL
         t := "Setup cancelled: " + m.why
     else
-        t := "NO TRADE: " + (hasF ? m.why : why0)
+        t := (hasF ? m.why : why0)
     t
 f_jSid(MV m) =>
     m.st >= ST_WAITENTRY ? m.sid : -bar_index
+f_candName(int i) =>
+    isResearch ? CODES.get(i) + " " + PLAIN.get(i) : PLAIN.get(i)
 
-// ---------------------------------------------------------------- focus-setup lines (hidden when there is nothing actionable)
+// ---------------------------------------------------------------- chart objects: created once, moved on the last bar (no history, nothing unnamed)
+// lines 0-2 = first leg ENTRY/STOP/TARGET, 3-5 = second leg (H's opposite stop order), 6-7 = named trigger / reference levels
 var array<line> fl = array.new<line>()
+var array<label> fll = array.new<label>()
 if barstate.isfirst
-    for k = 0 to 5
-        fl.push(line.new(bar_index, close, bar_index, close, color = color.new(color.gray, 100), style = k % 3 == 0 ? line.style_dashed : line.style_solid))
-f_setLine(int k, int x1, float y, color c) =>
+    for k = 0 to 7
+        fl.push(line.new(bar_index, close, bar_index, close, color = color.new(color.gray, 100), width = k < 6 ? 2 : 1, style = (k == 0 or k == 3) ? line.style_dashed : k < 6 ? line.style_solid : line.style_dotted))
+        fll.push(label.new(bar_index, close, "", style = label.style_label_left, color = color.new(color.gray, 100), textcolor = color.new(color.gray, 100), size = size.small))
+var label stLbl = label.new(bar_index, close, "", style = label.style_label_down, color = color.new(color.gray, 100), textcolor = color.new(color.gray, 100), size = size.normal)
+var label zLbl = label.new(bar_index, close, "", style = label.style_label_left, color = color.new(color.gray, 100), textcolor = color.new(color.gray, 100), size = size.small)
+var box zBox = box.new(bar_index, close, bar_index, close, border_color = color.new(color.gray, 100), bgcolor = color.new(color.gray, 100))
+f_setLine(int k, int x1, float y, color c, string txt) =>
     line.set_xy1(fl.get(k), x1, y)
-    line.set_xy2(fl.get(k), bar_index + 3, y)
+    line.set_xy2(fl.get(k), bar_index + 2, y)
     line.set_color(fl.get(k), c)
-if barstate.islast
-    for k = 0 to 5
+    label.set_xy(fll.get(k), bar_index + 2, y)
+    label.set_text(fll.get(k), txt)
+    label.set_color(fll.get(k), color.new(c, 15))
+    label.set_textcolor(fll.get(k), color.white)
+f_hide() =>
+    for k = 0 to 7
         line.set_color(fl.get(k), color.new(color.gray, 100))
-    if showLevels and hasFocus and (dState == ST_WAITENTRY or dState == ST_BUY or dState == ST_SELL or dState == ST_MANAGE)
+        label.set_text(fll.get(k), "")
+        label.set_color(fll.get(k), color.new(color.gray, 100))
+        label.set_textcolor(fll.get(k), color.new(color.gray, 100))
+    label.set_text(stLbl, "")
+    label.set_color(stLbl, color.new(color.gray, 100))
+    label.set_textcolor(stLbl, color.new(color.gray, 100))
+    label.set_text(zLbl, "")
+    label.set_color(zLbl, color.new(color.gray, 100))
+    label.set_textcolor(zLbl, color.new(color.gray, 100))
+    box.set_border_color(zBox, color.new(color.gray, 100))
+    box.set_bgcolor(zBox, color.new(color.gray, 100))
+dShow = DISP.get(dState)
+if barstate.islast
+    f_hide()
+    isEarly = dState >= ST_WATCH and dState <= ST_WAITCONF
+    isSetup = dState == ST_WAITENTRY or dState == ST_BUY or dState == ST_SELL or dState == ST_MANAGE
+    // status flag above the current candle (hidden while scanning)
+    if dState != ST_SCAN
+        label.set_xy(stLbl, bar_index, high)
+        label.set_text(stLbl, dShow + (hasFocus and not isSimple ? "\n" + f_candName(dFocus) : ""))
+        label.set_color(stLbl, color.new(f_stColor(dState), 10))
+        label.set_textcolor(stLbl, color.white)
+    // named trade lines of the CURRENT setup only
+    if showLevels and hasFocus and isSetup
         if dState == ST_WAITENTRY
             if fmv.oL
-                f_setLine(0, fmv.born, fmv.xL, color.new(color.gray, 10))
-                f_setLine(1, fmv.born, fmv.sL, color.new(color.red, 10))
-                f_setLine(2, fmv.born, fmv.gL, color.new(color.green, 10))
+                f_setLine(0, fmv.born, fmv.xL, color.blue, "ENTRY: " + f_kindTxt(fmv.kind, 1) + " " + f_px(fmv.xL))
+                f_setLine(1, fmv.born, fmv.sL, color.red, "STOP " + f_px(fmv.sL))
+                f_setLine(2, fmv.born, fmv.gL, color.green, "TARGET " + f_px(fmv.gL))
             if fmv.oS
-                f_setLine(3, fmv.born, fmv.xS, color.new(color.gray, 10))
-                f_setLine(4, fmv.born, fmv.sS, color.new(color.red, 10))
-                f_setLine(5, fmv.born, fmv.gS, color.new(color.green, 10))
+                f_setLine(3, fmv.born, fmv.xS, color.blue, "ENTRY: " + f_kindTxt(fmv.kind, -1) + " " + f_px(fmv.xS))
+                f_setLine(4, fmv.born, fmv.sS, color.red, "STOP " + f_px(fmv.sS))
+                f_setLine(5, fmv.born, fmv.gS, color.green, "TARGET " + f_px(fmv.gS))
         else
-            f_setLine(0, fmv.born, na(fmv.entry) ? fmv.ref : fmv.entry, color.new(color.gray, 10))
-            f_setLine(1, fmv.born, fmv.stop, color.new(color.red, 10))
-            f_setLine(2, fmv.born, fmv.tgt, color.new(color.green, 10))
+            f_setLine(0, fmv.born, na(fmv.entry) ? fmv.ref : fmv.entry, color.blue, na(fmv.entry) ? "ENTRY ref " + f_px(fmv.ref) + " (next open)" : "ENTRY (simulated) " + f_px(fmv.entry))
+            f_setLine(1, fmv.born, fmv.stop, color.red, "STOP " + f_px(fmv.stop))
+            f_setLine(2, fmv.born, fmv.tgt, color.green, "TARGET " + f_px(fmv.tgt))
+    // named trigger / reference levels while the focus candidate is still forming
+    if showRefs and hasFocus and isEarly
+        ru = refUp.get(dFocus)
+        rd = refDn.get(dFocus)
+        if not na(ru)
+            f_setLine(6, bar_index - 15, ru, dFocus == 4 ? color.gray : color.orange, refUpN.get(dFocus))
+        if not na(rd)
+            f_setLine(7, bar_index - 15, rd, color.orange, refDnN.get(dFocus))
+    // zone box (imbalance zone / squeeze box): STANDARD and RESEARCH
+    if showZones and not isSimple and hasFocus and (dFocus == 0 or dFocus == 2) and (isEarly or isSetup)
+        zt = isSetup ? fmv.zT : refUp.get(dFocus)
+        zb = isSetup ? fmv.zB : refDn.get(dFocus)
+        if not na(zt) and not na(zb)
+            box.set_lefttop(zBox, isSetup ? fmv.born - 6 : bar_index - 8, zt)
+            box.set_rightbottom(zBox, bar_index + 2, zb)
+            box.set_border_color(zBox, color.new(color.orange, 20))
+            box.set_bgcolor(zBox, color.new(color.orange, 88))
+            label.set_xy(zLbl, bar_index + 2, zt)
+            label.set_text(zLbl, dFocus == 0 ? "IMBALANCE ZONE (FVG)" : "SQUEEZE BOX")
+            label.set_color(zLbl, color.new(color.orange, 15))
+            label.set_textcolor(zLbl, color.white)
 
 // ---------------------------------------------------------------- RESEARCH mode: classic per-candidate labels / boxes of every armed signal (review of the individual candidates)
 f_draw(Sig s, int side) =>
@@ -126,8 +189,8 @@ f_draw(Sig s, int side) =>
     rr = math.abs(tgt - px) / math.abs(px - stp)
     kindTxt = s.kind == "MKT" ? "market at next open" : s.kind == "STOP" ? "buy/sell-stop order, valid " + str.tostring(s.expiry) + " bars" : "limit order, valid " + str.tostring(s.expiry) + " bars"
     body = s.name + (side > 0 ? " LONG" : " SHORT") + " [EXPERIMENTAL]\n" + s.why + "\nEntry " + f_px(px) + " (" + kindTxt + ")\nStop " + f_px(stp) + "  Target " + f_px(tgt) + "  R:R " + str.tostring(rr, "#.0#") + "\nTime exit after " + str.tostring(s.hold) + " bars"
-    label.new(bar_index, side > 0 ? low : high, s.name + (side > 0 ? "▲" : "▼"), style = side > 0 ? label.style_label_up : label.style_label_down, color = side > 0 ? color.new(color.teal, 10) : color.new(color.maroon, 10), textcolor = color.white, size = size.small, tooltip = body)
-    if showZones and not na(s.zTop)
+    label.new(bar_index, side > 0 ? low : high, s.name + (side > 0 ? " LONG setup" : " SHORT setup"), style = side > 0 ? label.style_label_up : label.style_label_down, color = side > 0 ? color.new(color.green, 15) : color.new(color.red, 15), textcolor = color.white, size = size.small, tooltip = body)
+    if not na(s.zTop)
         box.new(bar_index - (s.zKind == "box" ? cM : 2), s.zTop, bar_index + math.max(s.expiry, 3), s.zBot, border_color = color.new(color.orange, 20), bgcolor = color.new(color.orange, 88))
     0
 bool anyArmL = false
@@ -142,8 +205,8 @@ if confirmed and sigs.size() > 0
             anyArmS := true
             if isResearch
                 f_draw(s, -1)
-plotshape(showHist and anyArmL, "armed long (review)", shape.triangleup, location.belowbar, color.new(color.teal, 20), size = size.tiny)
-plotshape(showHist and anyArmS, "armed short (review)", shape.triangledown, location.abovebar, color.new(color.maroon, 20), size = size.tiny)
+plotshape(showHist and not isResearch and anyArmL, "armed long (history)", shape.triangleup, location.belowbar, color.new(color.green, 30), size = size.tiny, text = "setup", textcolor = color.new(color.green, 30))
+plotshape(showHist and not isResearch and anyArmS, "armed short (history)", shape.triangledown, location.abovebar, color.new(color.red, 30), size = size.tiny, text = "setup", textcolor = color.new(color.red, 30))
 bgcolor(isResearch and biasA > 0 and biasB >= 0 ? color.new(color.green, 94) : isResearch and biasA < 0 and biasB <= 0 ? color.new(color.red, 94) : na)
 
 // ---------------------------------------------------------------- alerts: ONE stream of state-transition events from the arbitrated display
@@ -152,8 +215,8 @@ evCode = hasFocus ? CODES.get(dFocus) : "-"
 evId = evCode + "-" + (hasFocus and dState >= ST_WAITENTRY ? str.tostring(fmv.sid) : "w" + str.tostring(bar_index))
 evNote = str.replace_all(str.replace_all(hasFocus ? fmv.why : dWhy, "|", "/"), "\n", " ")
 jLine = "APEXJ|1|" + syminfo.ticker + "|" + str.tostring(tfMin) + "|" + evCode + "|" + str.tostring(hasFocus ? f_jSid(fmv) : -bar_index) + "|" + dName + "|" + str.tostring(time) + "|" + str.tostring(hasFocus ? fmv.dir : 0) + "|" + (hasFocus ? f_px(fmv.ref) : "-") + "|" + (hasFocus ? f_px(fmv.stop) : "-") + "|" + (hasFocus ? f_px(fmv.tgt) : "-") + "|" + (hasFocus ? f_px(fmv.entry) : "-") + "|" + evNote
-evBody = hasFocus ? f_levels(fmv) : ""
-evMsg = "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | " + evId + " | " + dName + " | " + f_headline(dState, fmv, hasFocus, dWhy) + (evBody != "" ? " | " + evBody : "") + (hasFocus and dState >= ST_WAITENTRY ? " | " + f_riskTxt(fmv) + " | net R:R " + f_rrTxt(fmv) : "") + " | gate: " + blockTxt + " | experimental, unvalidated; a price touch is not a fill - verify in MT5 | " + jLine
+evBody = hasFocus and dState >= ST_WAITENTRY and dState <= ST_MANAGE ? "ENTRY " + f_entryTxt(fmv) + " | STOP " + (fmv.dir != 0 ? f_px(fmv.stop) : f_pair(fmv, 1)) + " | TARGET " + (fmv.dir != 0 ? f_px(fmv.tgt) : f_pair(fmv, 2)) : ""
+evMsg = "APEX-EXP | " + syminfo.ticker + " " + timeframe.period + " | " + dShow + " | " + f_headline(dState, fmv, hasFocus, dWhy) + (evBody != "" ? " | " + evBody : "") + (hasFocus and dState >= ST_WAITENTRY and dState <= ST_MANAGE ? " | risk " + f_riskTxt(fmv) + " | net R:R " + f_rrTxt(fmv) : "") + " | gate: " + blockTxt + " | experimental, unvalidated; a price touch is not a fill - verify in MT5 | id " + evId + " | " + jLine
 notifyOn = dState == ST_WATCH ? nWatch : (dState == ST_PREP_BUY or dState == ST_PREP_SELL or dState == ST_WAITCONF) ? nPrep : dState == ST_WAITENTRY ? nWaitEntry : (dState == ST_BUY or dState == ST_SELL) ? nTrigger : dState == ST_MISSED ? nMissed : dState == ST_CANCEL ? nCancel : dState == ST_EXIT ? nExit : dState == ST_TARGET ? nTarget : dState == ST_STOP ? nStop : (dState == ST_NOTRADE and hasFocus and str.startswith(fmv.why, "RISK BLOCKED")) ? nBlocked : false
 // events that can arise intrabar (level crossings, early warnings, touches) fire at the first tick; events that exist only at a candle close fire on the close.
 // Two call sites: a transition of the displayed state alerts ONCE (the committed state then equals the new state, so persistence never repeats it). Actionable alerts cannot
@@ -166,41 +229,51 @@ alertcondition(dEvt and (dState == ST_BUY), "APEX BUY NOW (EXPERIMENTAL)", "APEX
 alertcondition(dEvt and (dState == ST_SELL), "APEX SELL NOW (EXPERIMENTAL)", "APEX-EXP SELL NOW on {{ticker}} {{interval}} - open the chart for levels, risk and the do-not-chase limit")
 alertcondition(dEvt and (dState == ST_WAITENTRY or dState == ST_PREP_BUY or dState == ST_PREP_SELL), "APEX prepare / pending level (EXPERIMENTAL)", "APEX-EXP preparing on {{ticker}} {{interval}} - open the chart")
 
-// ---------------------------------------------------------------- dashboard
-var table simp = table.new(position.top_right, 2, 9, border_width = 1, frame_color = color.gray, frame_width = 1)
-var table expt = table.new(position.middle_right, 2, 8, border_width = 1, frame_color = color.gray, frame_width = 1)
-var table resT = table.new(position.bottom_right, 2, 17, border_width = 1, frame_color = color.gray, frame_width = 1)
+// ---------------------------------------------------------------- the panel (source of truth)
+panelPosC = panelPos == "Top left" ? position.top_left : panelPos == "Bottom right" ? position.bottom_right : panelPos == "Bottom left" ? position.bottom_left : position.top_right
+pSize = panelSize == "Tiny" ? size.tiny : panelSize == "Normal" ? size.normal : size.small
+var table pnl = table.new(panelPosC, 2, 14, border_width = 1, frame_color = color.new(color.gray, 30), frame_width = 1)
+var table resT = table.new(position.bottom_left, 2, 17, border_width = 1, frame_color = color.gray, frame_width = 1)
 f_arrow(int b) =>
     b > 0 ? "▲ up" : b < 0 ? "▼ down" : "– neutral"
 f_row(table t, int r, string a, string b, color c) =>
-    table.cell(t, 0, r, a, text_color = color.white, bgcolor = color.new(color.gray, 40), text_halign = text.align_left, text_size = size.small)
-    table.cell(t, 1, r, b, text_color = color.white, bgcolor = color.new(c, 30), text_halign = text.align_left, text_size = size.small)
-f_candName(int i) =>
-    isResearch ? CODES.get(i) + " " + PLAIN.get(i) : PLAIN.get(i)
+    table.cell(t, 0, r, a, text_color = color.white, bgcolor = color.new(color.gray, 40), text_halign = text.align_left, text_size = pSize)
+    table.cell(t, 1, r, b, text_color = color.white, bgcolor = color.new(c, 30), text_halign = text.align_left, text_size = pSize)
 if barstate.islast and showDash
-    // SIMPLE (always shown): what to do, where, how much is at risk. No strategy codes.
-    f_row(simp, 0, "APEX autopilot analysis", "EXPERIMENTAL - NOT VALIDATED", color.orange)
-    f_row(simp, 1, "Status", dName + (hasFocus and not isSimple ? " (" + f_candName(dFocus) + ")" : ""), f_stColor(dState))
-    f_row(simp, 2, "What to do", f_headline(dState, fmv, hasFocus, dWhy), f_stColor(dState))
-    f_row(simp, 3, "Entry", hasFocus and dState >= ST_WAITENTRY and dState <= ST_MANAGE ? (dState == ST_WAITENTRY ? f_levels(fmv) : f_dirTxt(fmv.dir) + " " + f_kindTxt(fmv.kind, fmv.dir) + " ref " + f_px(fmv.ref) + ", skip beyond " + f_px(fmv.ref + fmv.dir * tolAtr * atr14)) : "-", color.blue)
-    f_row(simp, 4, "Stop / target", hasFocus and fmv.dir != 0 ? f_px(fmv.stop) + " / " + f_px(fmv.tgt) : hasFocus and dState == ST_WAITENTRY ? "see the entry row" : "-", color.blue)
-    f_row(simp, 5, "Risk", hasFocus and dState >= ST_WAITENTRY and dState <= ST_MANAGE ? f_riskTxt(fmv) : "risk $" + str.tostring(allowedRisk, "#.00") + (specsVerified ? "" : " (size: verify specs first)"), color.blue)
-    f_row(simp, 6, "Net R:R", hasFocus and dState >= ST_WAITENTRY and dState <= ST_MANAGE ? f_rrTxt(fmv) : "-", color.blue)
-    f_row(simp, 7, "Risk gate", blockTxt, blockTxt == "OK" ? color.green : gateBlocked ? color.red : color.orange)
-    f_row(simp, 8, "Reminder", "Manual MT5 execution only. A price touch is not a fill. Not an account connection.", color.gray)
+    actv = hasFocus and dState >= ST_WAITENTRY and dState <= ST_MANAGE
+    int r = 0
+    f_row(pnl, r, "APEX", "experimental - not validated", color.gray)
+    r += 1
+    f_row(pnl, r, "STATUS", dShow, f_stColor(dState))
+    r += 1
+    f_row(pnl, r, "DO", f_headline(dState, fmv, hasFocus, dWhy), f_stColor(dState))
+    r += 1
+    f_row(pnl, r, "ENTRY", actv ? f_entryTxt(fmv) : "-", actv ? color.blue : color.gray)
+    r += 1
+    f_row(pnl, r, "STOP", actv ? (fmv.dir != 0 ? f_px(fmv.stop) : f_pair(fmv, 1)) : "-", actv ? color.red : color.gray)
+    r += 1
+    f_row(pnl, r, "TARGET", actv ? (fmv.dir != 0 ? f_px(fmv.tgt) : f_pair(fmv, 2)) : "-", actv ? color.green : color.gray)
+    r += 1
+    f_row(pnl, r, "RISK", gateBlocked ? blockTxt : actv ? f_riskTxt(fmv) : "$" + str.tostring(allowedRisk, "#.00") + " per trade" + (specsVerified ? "" : " - verify specs for size"), gateBlocked ? color.red : color.blue)
+    r += 1
+    f_row(pnl, r, "WHY", hasFocus ? CAND_WHY.get(dFocus) : dState == ST_SCAN ? "No setup is forming." : dWhy, color.gray)
+    r += 1
     if not isSimple
-        f_row(expt, 0, "Candidate", hasFocus ? f_candName(dFocus) : dWhy, color.blue)
-        f_row(expt, 1, "Why", hasFocus ? fmv.why : dWhy, color.gray)
-        f_row(expt, 2, "Bias " + tfC + " / " + tfA + " / " + tfB, f_arrow(biasC) + " / " + f_arrow(biasA) + " / " + f_arrow(biasB), biasA > 0 ? color.green : biasA < 0 ? color.red : color.gray)
-        f_row(expt, 3, "Regime", trendTxt + " (ER " + str.tostring(er30, "#.00") + "), vol " + volTxt, color.purple)
-        f_row(expt, 4, "ATR / ATR pct", str.tostring(atr14, format.mintick) + " / " + (na(atrPct) ? "n/a" : str.tostring(atrPct, "#") + "%"), color.gray)
-        f_row(expt, 5, "Estimated costs", "spread " + str.tostring(spreadEst, format.mintick) + " + commission " + str.tostring(commUsd, "#.0#") + "/lot = " + str.tostring(estCost, format.mintick) + " price units", color.gray)
-        f_row(expt, 6, "Missed-entry limit", str.tostring(tolAtr, "#.##") + " ATR beyond the reference; min net R:R " + str.tostring(minNetRR, "#.0#"), color.gray)
-        f_row(expt, 7, "Data", "chart feed != your MT5 feed: levels differ slightly", color.gray)
+        f_row(pnl, r, "SETUP", hasFocus ? f_candName(dFocus) : "-", color.gray)
+        r += 1
+        f_row(pnl, r, "NET R:R", actv ? f_rrTxt(fmv) : "-", color.blue)
+        r += 1
+        f_row(pnl, r, "RISK GATE", blockTxt, blockTxt == "OK" ? color.green : gateBlocked ? color.red : color.orange)
+        r += 1
+        f_row(pnl, r, "TREND", tfA + " " + f_arrow(biasA) + " | " + tfB + " " + f_arrow(biasB) + " | " + trendTxt + ", vol " + volTxt, biasA > 0 ? color.green : biasA < 0 ? color.red : color.gray)
+        r += 1
+        f_row(pnl, r, "COSTS", "est. spread " + str.tostring(spreadEst, format.mintick) + " + commission " + str.tostring(commUsd, "#.0#") + "/lot; do-not-chase " + str.tostring(tolAtr, "#.##") + " ATR", color.gray)
+        r += 1
+    f_row(pnl, r, "NOTE", "Manual MT5 only. A price touch is not a fill.", color.gray)
     if isResearch
         f_row(resT, 0, "Candidate states", "selection: " + setupSel, color.orange)
         for i = 0 to 5
-            f_row(resT, 1 + i, CODES.get(i) + " " + PLAIN.get(i), ST_NAMES.get(mvs.get(i).st) + (mvs.get(i).st >= ST_WAITENTRY ? " [" + str.tostring(mvs.get(i).sid) + "] " + str.substring(mvs.get(i).why, 0, math.min(34, str.length(mvs.get(i).why))) : ""), f_stColor(mvs.get(i).st))
+            f_row(resT, 1 + i, CODES.get(i) + " " + PLAIN.get(i), DISP.get(mvs.get(i).st) + (mvs.get(i).st >= ST_WAITENTRY ? " [" + str.tostring(mvs.get(i).sid) + "] " + str.substring(mvs.get(i).why, 0, math.min(34, str.length(mvs.get(i).why))) : ""), f_stColor(mvs.get(i).st))
         f_row(resT, 7, "FundingPips risk (published 2-Step rules)", "manual inputs, updated " + (na(stampAgeH) ? "never" : str.tostring(stampAgeH, "#.0") + " h ago"), staleIn ? color.red : color.orange)
         f_row(resT, 8, "Daily limit (5% of higher of bal/equity)", "$" + str.tostring(dailyLimit, "#.00"), color.blue)
         f_row(resT, 9, "Today's loss so far / room left", "$" + str.tostring(dayLoss, "#.00") + " / $" + str.tostring(dailyRemain, "#.00"), dailyRemain > 0 ? color.green : color.red)

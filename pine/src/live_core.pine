@@ -125,6 +125,9 @@ ST_STOP = 12
 ST_CANCEL = 13
 ST_NOTRADE = 14
 var array<string> ST_NAMES = array.from("SCANNING", "WATCHING", "PREPARE TO BUY", "PREPARE TO SELL", "WAIT FOR CONFIRMATION", "WAIT FOR ENTRY", "BUY NOW", "SELL NOW", "ENTRY MISSED", "MANAGE TRADE", "EXIT SIGNAL", "TARGET REACHED", "STOP REACHED", "CANCEL SETUP", "NO TRADE")
+// plain-language names used on the chart and in the panel (ST_NAMES stays canonical for alerts' journal line and the Python reference)
+var array<string> DISP = array.from("SCANNING", "WATCHING", "PREPARE LONG", "PREPARE SHORT", "WAIT FOR CLOSE", "WAIT FOR ENTRY", "BUY NOW", "SELL NOW", "ENTRY MISSED", "IN TRADE", "EXIT SIGNAL", "TARGET HIT", "STOP HIT", "CANCELLED", "NO TRADE")
+var array<string> CAND_WHY = array.from("Price may pull back into a fresh imbalance (fair-value gap) in the direction of the 4H structure.", "Liquidity was swept and structure shifted back: a possible reversal.", "Volatility squeezed into a tight box; a breakout from it is the trigger.", "First close outside the opening range of the session.", "Price is stretched far from its recent mean; the trade targets a return to the mean.", "Inside bar: breakout orders sit above and below the previous candle (one cancels the other).")
 var array<string> CODES = array.from("A", "B", "C", "D", "E2", "H")
 var array<string> PLAIN = array.from("imbalance-zone pullback", "liquidity-sweep reversal", "volatility-squeeze breakout", "opening-range breakout", "mean-reversion stretch", "inside-bar breakout")
 
@@ -155,12 +158,15 @@ type MV
     float sS = na
     float gS = na
     bool amb = false
+    float zT = na
+    float zB = na
+    string zK = ""
 
 f_netRR(float entry, float stp, float tgt, int d, float cost) =>
     risk = (entry - stp) * d + cost
     risk > 0.0 ? ((tgt - entry) * d - cost) / risk : -1.0
 
-f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int pExpiry, int pHold, bool pOkL, float pPxL, float pStL, float pTgL, bool pOkS, float pPxS, float pStS, float pTgS, string pBlocked, float pCost, string pExit, bool pFar) =>
+f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int pExpiry, int pHold, bool pOkL, float pPxL, float pStL, float pTgL, bool pOkS, float pPxS, float pStS, float pTgS, float pZt, float pZb, string pZk, string pBlocked, float pCost, string pExit, bool pFar) =>
     var int q_st = 0
     var int q_sid = 0
     var int q_term = -1000000
@@ -187,6 +193,9 @@ f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int p
     var float q_tbl = na
     var float q_tbh = na
     var bool q_amb = false
+    var float q_zt = na
+    var float q_zb = na
+    var string q_zk = ""
     prevSt = q_st
     prevSid = q_sid
     idx = bar_index
@@ -305,6 +314,9 @@ f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int p
             q_xS := pPxS
             q_sS := pStS
             q_gS := pTgS
+            q_zt := pZt
+            q_zb := pZb
+            q_zk := pZk
             q_en := na
             q_enIdx := -1
             q_amb := false
@@ -342,6 +354,9 @@ f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int p
             q_kd := ""
             q_oL := false
             q_oS := false
+            q_zt := na
+            q_zb := na
+            q_zk := ""
             q_dir := 0
             q_why := q_st == ST_SCAN ? "" : "developing"
     MV r = MV.new()
@@ -371,18 +386,21 @@ f_mach(bool pConf, bool pLw, int pLp, bool pLn, bool pArmed, string pKind, int p
     r.sS := q_sS
     r.gS := q_gS
     r.amb := q_amb
+    r.zT := q_zt
+    r.zB := q_zb
+    r.zK := q_zk
     r
 
 // predefined clock exits (research rules): end-of-day flat for every candidate, opening-range window end for D
 exitAll = nyMin >= 985 and nyMin < 1020 ? "research end-of-day flat (16:25 New York)" : ""
 exitD = exitAll != "" ? exitAll : dMod + tfMin >= dWinEnd ? "opening-range window end (clock exit)" : ""
 
-MV mA = f_mach(confirmed, lw_A, lp_A, ln_A, sA.armL or sA.armS, sA.kind, sA.expiry, sA.hold, f_legOk(sA.armL, sA.pxL, sA.stopL), sA.pxL, sA.stopL, sA.tgtL, f_legOk(sA.armS, sA.pxS, sA.stopS), sA.pxS, sA.stopS, sA.tgtS, ctxBlocked, estCost, exitAll, true)
-MV mB = f_mach(confirmed, lw_B, lp_B, ln_B, sB.armL or sB.armS, sB.kind, sB.expiry, sB.hold, f_legOk(sB.armL, sB.pxL, sB.stopL), sB.pxL, sB.stopL, sB.tgtL, f_legOk(sB.armS, sB.pxS, sB.stopS), sB.pxS, sB.stopS, sB.tgtS, ctxBlocked, estCost, exitAll, false)
-MV mC = f_mach(confirmed, lw_C, lp_C, ln_C, sC.armL or sC.armS, sC.kind, sC.expiry, sC.hold, f_legOk(sC.armL, sC.pxL, sC.stopL), sC.pxL, sC.stopL, sC.tgtL, f_legOk(sC.armS, sC.pxS, sC.stopS), sC.pxS, sC.stopS, sC.tgtS, ctxBlocked, estCost, exitAll, false)
-MV mD = f_mach(confirmed, lw_D, lp_D, ln_D, sD.armL or sD.armS, sD.kind, sD.expiry, sD.hold, f_legOk(sD.armL, sD.pxL, sD.stopL), sD.pxL, sD.stopL, sD.tgtL, f_legOk(sD.armS, sD.pxS, sD.stopS), sD.pxS, sD.stopS, sD.tgtS, ctxBlocked, estCost, exitD, false)
-MV mE = f_mach(confirmed, lw_E, lp_E, ln_E, sE.armL or sE.armS, sE.kind, sE.expiry, sE.hold, f_legOk(sE.armL, sE.pxL, sE.stopL), sE.pxL, sE.stopL, sE.tgtL, f_legOk(sE.armS, sE.pxS, sE.stopS), sE.pxS, sE.stopS, sE.tgtS, ctxBlocked, estCost, exitAll, false)
-MV mH = f_mach(confirmed, lw_H, lp_H, ln_H, sH.armL or sH.armS, sH.kind, sH.expiry, sH.hold, f_legOk(sH.armL, sH.pxL, sH.stopL), sH.pxL, sH.stopL, sH.tgtL, f_legOk(sH.armS, sH.pxS, sH.stopS), sH.pxS, sH.stopS, sH.tgtS, ctxBlocked, estCost, exitAll, false)
+MV mA = f_mach(confirmed, lw_A, lp_A, ln_A, sA.armL or sA.armS, sA.kind, sA.expiry, sA.hold, f_legOk(sA.armL, sA.pxL, sA.stopL), sA.pxL, sA.stopL, sA.tgtL, f_legOk(sA.armS, sA.pxS, sA.stopS), sA.pxS, sA.stopS, sA.tgtS, sA.zTop, sA.zBot, sA.zKind, ctxBlocked, estCost, exitAll, true)
+MV mB = f_mach(confirmed, lw_B, lp_B, ln_B, sB.armL or sB.armS, sB.kind, sB.expiry, sB.hold, f_legOk(sB.armL, sB.pxL, sB.stopL), sB.pxL, sB.stopL, sB.tgtL, f_legOk(sB.armS, sB.pxS, sB.stopS), sB.pxS, sB.stopS, sB.tgtS, sB.zTop, sB.zBot, sB.zKind, ctxBlocked, estCost, exitAll, false)
+MV mC = f_mach(confirmed, lw_C, lp_C, ln_C, sC.armL or sC.armS, sC.kind, sC.expiry, sC.hold, f_legOk(sC.armL, sC.pxL, sC.stopL), sC.pxL, sC.stopL, sC.tgtL, f_legOk(sC.armS, sC.pxS, sC.stopS), sC.pxS, sC.stopS, sC.tgtS, sC.zTop, sC.zBot, sC.zKind, ctxBlocked, estCost, exitAll, false)
+MV mD = f_mach(confirmed, lw_D, lp_D, ln_D, sD.armL or sD.armS, sD.kind, sD.expiry, sD.hold, f_legOk(sD.armL, sD.pxL, sD.stopL), sD.pxL, sD.stopL, sD.tgtL, f_legOk(sD.armS, sD.pxS, sD.stopS), sD.pxS, sD.stopS, sD.tgtS, sD.zTop, sD.zBot, sD.zKind, ctxBlocked, estCost, exitD, false)
+MV mE = f_mach(confirmed, lw_E, lp_E, ln_E, sE.armL or sE.armS, sE.kind, sE.expiry, sE.hold, f_legOk(sE.armL, sE.pxL, sE.stopL), sE.pxL, sE.stopL, sE.tgtL, f_legOk(sE.armS, sE.pxS, sE.stopS), sE.pxS, sE.stopS, sE.tgtS, sE.zTop, sE.zBot, sE.zKind, ctxBlocked, estCost, exitAll, false)
+MV mH = f_mach(confirmed, lw_H, lp_H, ln_H, sH.armL or sH.armS, sH.kind, sH.expiry, sH.hold, f_legOk(sH.armL, sH.pxL, sH.stopL), sH.pxL, sH.stopL, sH.tgtL, f_legOk(sH.armS, sH.pxS, sH.stopS), sH.pxS, sH.stopS, sH.tgtS, sH.zTop, sH.zBot, sH.zKind, ctxBlocked, estCost, exitAll, false)
 array<MV> mvs = array.new<MV>()
 mvs.push(mA)
 mvs.push(mB)
@@ -464,3 +482,14 @@ pDState := dState
 pDFocus := dFocus
 pDSid := fSid
 dLive = hasFocus ? fmv.liveCap : true
+
+// ---------------------------------------------------------------- reference levels per candidate (for the chart: only the FOCUS candidate's are drawn, and only while it is watching / preparing)
+bUpN = bFamPd ? "PREVIOUS-DAY HIGH" : bFamAs ? "ASIAN-SESSION HIGH" : bFamSw ? "1H SWING HIGH" : "EQUAL HIGHS"
+bDnN = bFamPd ? "PREVIOUS-DAY LOW" : bFamAs ? "ASIAN-SESSION LOW" : bFamSw ? "1H SWING LOW" : "EQUAL LOWS"
+aZtLv = bullFvg ? low : bearFvg ? low[2] : float(na)
+aZbLv = bullFvg ? high[2] : bearFvg ? high : float(na)
+hQualLv = (high[1] - low[1]) >= 0.5 * atr14
+array<float> refUp = array.from(aZtLv, bHi, cBoxH, orH, eSma, hQualLv ? high[1] : float(na))
+array<float> refDn = array.from(aZbLv, bLo, cBoxL, orL, float(na), hQualLv ? low[1] : float(na))
+array<string> refUpN = array.from("IMBALANCE ZONE TOP (FVG)", bUpN, "SQUEEZE BOX TOP", "OPENING RANGE HIGH", "MEAN (reversion target)", "BUY TRIGGER: previous candle high")
+array<string> refDnN = array.from("IMBALANCE ZONE BOTTOM (FVG)", bDnN, "SQUEEZE BOX BOTTOM", "OPENING RANGE LOW", "", "SELL TRIGGER: previous candle low")

@@ -9,13 +9,14 @@ The indicator sends **one stream of state-change alerts** from its central decis
 4. The charts do **not** have to stay open (alerts run on TradingView's servers), but see "Server-side snapshot" below.
 
 ## Why you must delete and recreate an alert after changing anything
-A TradingView alert **keeps the script and the input values it was created with** (a server-side snapshot). Changing the chart's inputs, switching SIMPLE/EXPERT/RESEARCH, ticking other notification preferences, updating the risk figures, or re-adding the indicator does **not** change existing alerts. After any input change: **delete the old alert and create a new one** (steps 2–3). In particular the manually typed balance / P&L / stamp are frozen inside the alert: refresh the figures → recreate the alert, otherwise the alert keeps judging with the old numbers (and will start blocking once the old stamp is 18 hours old).
+A TradingView alert **keeps the script and the input values it was created with** (a server-side snapshot). Changing the chart's inputs, switching SIMPLE/STANDARD/RESEARCH, ticking other notification preferences, updating the risk figures, or re-adding the indicator does **not** change existing alerts. After any input change: **delete the old alert and create a new one** (steps 2–3). In particular the manually typed balance / P&L / stamp are frozen inside the alert: refresh the figures → recreate the alert, otherwise the alert keeps judging with the old numbers (and will start blocking once the old stamp is 18 hours old).
 
 ## What a message looks like
 `APEX-EXP | XAUUSD 15 | H-3 | BUY NOW | BUY NOW (level reached). Verify in MT5; skip if price is already beyond … | BUY buy-stop ref … stop … target … | risk $25.00 (0.25% nominal), size: verify specs first | net R:R 1.8 | gate: OK | experimental, unvalidated; a price touch is not a fill - verify in MT5 | APEXJ|1|…`
 The last field (`APEXJ|1|symbol|tf|candidate|id|EVENT|time|dir|ref|stop|target|entry|note`) is the **journal line** for the forward test (`src/live/journal.py` computes preparation→setup conversion, false-warning rate, median lead time, cancel/missed rates, net expectancy and drawdown from pasted lines). Save the alert history (copy the lines) if you want your own journal.
 
 ## Events and when they fire
+On the chart and in the alert text the events use plain names: PREPARE TO BUY/SELL = **PREPARE LONG / PREPARE SHORT**, WAIT FOR CONFIRMATION = **WAIT FOR CLOSE**, MANAGE TRADE = **IN TRADE**, TARGET REACHED / STOP REACHED = **TARGET HIT / STOP HIT**, CANCEL SETUP = **CANCELLED**. The journal line at the end of each alert keeps the canonical names (so the analyser can read it).
 | Event | Meaning | Fires |
 |---|---|---|
 | WATCHING | conditions are forming (opening range building, compression box, price near a liquidity level, z-score stretching) | early, once per episode |

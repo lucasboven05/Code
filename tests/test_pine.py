@@ -151,3 +151,19 @@ def test_the_lint_enforces_the_intelligence_rules():
     assert any("abstaining" in e for e in chk.lint(ok.replace("nAct > 1", "nAct > 99"), "indicator"))
     assert any("expected 6" in e for e in chk.lint(ok.replace("MV mH = f_mach(", "MV mH = f_machX(", 1), "indicator"))
     assert any("stale" in e for e in chk.lint(ok.replace("staleIn", "staleXX"), "indicator"))
+
+
+def test_ui_contract_clean_default_named_objects_and_plain_language():
+    t = _ind()
+    assert 'input.string("SIMPLE", "Display mode", options=["SIMPLE", "STANDARD", "RESEARCH"]' in t and "SIMPLE (autopilot analysis)" not in t
+    assert "showHist   = input.bool(false" in t and "showHist and not isResearch" in t                         # no historical markers unless asked
+    for named in ('"ENTRY: "', '"STOP "', '"TARGET "', "IMBALANCE ZONE TOP (FVG)", "OPENING RANGE HIGH", "SQUEEZE BOX TOP", "PREVIOUS-DAY HIGH", "MEAN (reversion target)", "BUY TRIGGER: previous candle high"):
+        assert named in t, named                                                                                # every drawn line / zone carries a name
+    for plain in ("PREPARE LONG", "PREPARE SHORT", "BUY NOW", "SELL NOW", "ENTRY MISSED", "CANCELLED", "WAIT FOR CLOSE", "TARGET HIT", "STOP HIT"):
+        assert plain in t, plain
+    # SIMPLE mode: strategy codes (A/B/C/D/E2/H) only reach the screen through f_candName, which returns the plain name unless RESEARCH is selected
+    assert "isResearch ? CODES.get(i) + \" \" + PLAIN.get(i) : PLAIN.get(i)" in t
+    simple_rows = t.split("if not isSimple")[0].split("if barstate.islast and showDash")[1]
+    assert "CODES" not in simple_rows and "f_candName" not in simple_rows
+    # colour language
+    assert "color.green : s == ST_SELL ? color.red" in t and 'color.red, "STOP' in t and 'color.green, "TARGET' in t and 'color.blue, "ENTRY' in t

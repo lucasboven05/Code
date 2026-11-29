@@ -19,11 +19,10 @@ NOTICE = """// =================================================================
 
 
 UI_MODE = """G_MODE = "0 Display mode"
-uiMode = input.string("SIMPLE (autopilot analysis)", "Display mode", options=["SIMPLE (autopilot analysis)", "EXPERT", "RESEARCH"], group=G_MODE, tooltip="SIMPLE: one status, entry, stop, target and risk, no strategy codes. EXPERT: adds bias, regime and the reason. RESEARCH: adds the single-candidate filter, all candidate states and the classic labels. SIMPLE and EXPERT always run every candidate.")
-isSimple = str.startswith(uiMode, "SIMPLE")
-isExpert = uiMode == "EXPERT"
+uiMode = input.string("SIMPLE", "Display mode", options=["SIMPLE", "STANDARD", "RESEARCH"], group=G_MODE, tooltip="SIMPLE: a clean panel + only the current setup on the chart. STANDARD: adds the setup's strategy name, net R:R, trend, costs, zones and reference-level names. RESEARCH: adds the single-candidate filter, every candidate's state, classic per-signal labels with history and the full risk table. SIMPLE and STANDARD always run every candidate.")
+isSimple = uiMode == "SIMPLE"
+isStandard = uiMode == "STANDARD"
 isResearch = uiMode == "RESEARCH"
-
 """
 
 
