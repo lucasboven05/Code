@@ -1,0 +1,22 @@
+# APEX Intelligence V4 — report (2026-11-29; self-audit by the author, NOT independent, NOT a TradingView compile)
+
+## 1. Confirmed fixes
+* **CE10132** (`int st = ST_MANAGE` in `type PV`): fixed in the shared source (`pine/src/live_core.pine`); every UDT field default in both scripts is a plain literal; a lint rule + regression test reproduce the exact declaration. Also found and fixed by the new static checks / review: negative candidate-array indices (guarded accessors), an invalid `str.pos` call (V3).
+* **Chronology:** prices before the trigger tick can no longer hit a live stop/target; a candle-close signal is not rejected by its own candle's earlier range; the observed stop/target survives the rest of the candle; the OCO first leg is the observed one; live positions derive from observed state (rollback-proof); history stays deterministic and conservative.
+* **Identity:** `provider:symbol@candidate@timeframe@setup time@legs` for setups and developing episodes; distinct event ids; position events built from the stored position (not the dashboard focus).
+* **Alerts:** one consolidated `alert()` per tick, true rolling window, `alertcondition` removed, one production alert; "requested" never claimed as delivered.
+* **Risk:** market trigger vs account approval (UNVERIFIED data withdraws approval and lot size, hard blocks remove the entry); floor on equity AND balance; daily reset must be confirmed by the owner; open exposure and internal allowance in `allowedRisk`.
+* **Timeframes / availability:** canonical 15m host, D on a separate 5m instance, other timeframes and non-standard charts unsupported, `forceTf` RESEARCH only; MARKET CLOSED / DATA STALE states.
+* **Sizing / performance:** sizing from the current price with verified specs only (Nasdaq never assumed, USD only, tick cross-check, round down after the maximum volume, loss at stop and profit at target, % of the typed balance); frozen at the entry event; simulated selected-trade ledger in three never-mixed categories with hand-calculated tests; `tools/ledger_cli.py` as the free external journal.
+* **UI:** one narrow neutral column, one dominant status, state-dependent rows (table cleared on every update), two-sided breakout shows only two trigger levels in SIMPLE, entry/stop labels nudged apart, stored setup reasoning.
+## 2. Remaining issues (honest)
+* **Compilation in TradingView is UNVERIFIED** — V3 failed with CE10132; V4 may still hold compile errors that offline checks cannot see (list in `reports/pine_audit.md` §9). Real-time behaviour (`varip`, consolidated alerts, observed chronology under real tick delivery) is UNVERIFIED.
+* The weekly-closure schedule (Fri 17:00 → Sun 17:00 New York) and the daily reset time are assumptions/unresolved (PDF vs owner statement); an intrabar touch between two ticks is invisible; no missing-candle / incomplete-session guard (as in the Python strategies).
+* The Pine tracker tracks ONE observed setup at a time; the Pine ledger keeps one developing slot; B keeps one setup slot per side; the performance panel's "ACTUAL" category lives outside Pine.
+* Screenshots could not be produced (no TradingView here): `docs/APEX_UI_SPEC.md` is an accurate text mock-up, not a screenshot.
+## 3. Deferred features
+Cross-timeframe synchronisation inside one script (investigated: infeasible, research/21), free CFD data-source investigation (no new result), Layer A for the order-block variant, any P3 concept (adaptive selection, VWAP, volume delta …) — all future registered experiments; no profitability claim; frozen 429 configurations, registry and holdout untouched.
+## 4. Test results (this container)
+Full acceptance **A1–A24 PASS**: 510 tests passed, **165/165 mutants killed** (66 live), 26 Pine tests (including the offline syntax parse of both scripts), 90 live-engine tests + the 13-scenario failure-mode matrix (`reports/live_failure_mode_matrix.md`), hand-calculated performance trades. These are infrastructure results on synthetic inputs: **no performance was computed on market data and nothing is claimed profitable.**
+## 5. Installation, alerts, timeframe
+`docs/APEX_ALERTS_GUIDE.md` (install, the ONE production alert, market notification vs account approval, manual test plan). **Recommended canonical timeframe: 15m standard candles per symbol** (+ an optional 5m chart for D). Files: `pine/APEX_Research_Indicator.pine`, `pine/APEX_Research_Strategy.pine` (both built from `pine/src/*`).

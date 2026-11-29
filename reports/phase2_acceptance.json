@@ -1,6 +1,6 @@
 {
   "pytest_totals": {
-    "passed": 468,
+    "passed": 510,
     "failed": 0,
     "skipped": 0
   },
@@ -60,8 +60,13 @@
       "failed": 0,
       "skipped": 0
     },
-    "test_live_events": {
+    "test_live_chronology": {
       "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_live_events": {
+      "passed": 11,
       "failed": 0,
       "skipped": 0
     },
@@ -70,13 +75,23 @@
       "failed": 0,
       "skipped": 0
     },
+    "test_live_performance": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
     "test_live_position": {
-      "passed": 7,
+      "passed": 8,
       "failed": 0,
       "skipped": 0
     },
     "test_live_scenarios": {
       "passed": 14,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_live_session": {
+      "passed": 12,
       "failed": 0,
       "skipped": 0
     },
@@ -86,7 +101,7 @@
       "skipped": 0
     },
     "test_pine": {
-      "passed": 19,
+      "passed": 26,
       "failed": 0,
       "skipped": 0
     },
@@ -156,7 +171,7 @@
   "criteria": {
     "A1": {
       "pass": true,
-      "evidence": "468 passed, 0 failed, 0 skipped"
+      "evidence": "510 passed, 0 failed, 0 skipped"
     },
     "A2": {
       "pass": true,
@@ -204,7 +219,7 @@
     },
     "A5": {
       "pass": true,
-      "evidence": "137/137 mutants killed"
+      "evidence": "165/165 mutants killed"
     },
     "A9": {
       "pass": true,
@@ -244,13 +259,13 @@
     },
     "A23": {
       "pass": true,
-      "evidence": "19 Pine tests passed (scripts in sync with the shared engine, offline parse, non-repainting/confirmed-bar lint, lint self-test). Compile status in TradingView: UNVERIFIED."
+      "evidence": "26 Pine tests passed (scripts in sync with the shared engine, offline parse, non-repainting/confirmed-bar lint, lint self-test). Compile status in TradingView: UNVERIFIED."
     },
     "A24": {
       "pass": true,
-      "evidence": "55 live-engine tests passed (continuous entry availability, frozen tolerance, gate at every entry transition, ordered/de-duplicated/rate-limited events, restarts, rollback, position separation, ghost-trade prevention, corrected daily-drawdown maths, costs/specs/margin sizing, v2 journal, 13-scenario failure-mode matrix); live mutants killed 38/38. EXPERIMENTAL: no performance was computed; Pine behaviour is UNVERIFIED (mirrors this reference)."
+      "evidence": "90 live-engine tests passed (continuous entry availability, frozen tolerance, OBSERVED price chronology, deterministic identities, gate at every entry transition, ordered/de-duplicated/consolidated alerts with a true rolling budget, restarts, rollback, position separation, ghost-trade prevention, market states, timeframe roles, hand-calculated performance ledger, v2 journal, 13-scenario failure-mode matrix); live mutants killed 66/66. EXPERIMENTAL: no performance was computed on market data; Pine behaviour is UNVERIFIED (mirrors this reference)."
     }
   },
   "phase2_internal_pass": true,
-  "elapsed_s": 1188.8
+  "elapsed_s": 1131.4
 }

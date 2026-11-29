@@ -1,6 +1,6 @@
 {
-  "mutants": 137,
-  "killed": 137,
+  "mutants": 165,
+  "killed": 165,
   "details": [
     {
       "mutant": "long market entry pays BID instead of ASK",
@@ -590,7 +590,7 @@
     {
       "mutant": "LIVE: clock exit applied on an unfinished bar",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_position.py::test_position_management_rules_are_conservative"
+      "killed_by": "FAILED tests/test_live_position.py::test_observed_position_management_is_driven_by_the_tracker_and_clock_exits"
     },
     {
       "mutant": "LIVE: arbitration picks one of several opportunities instead of abstaining",
@@ -615,7 +615,7 @@
     {
       "mutant": "LIVE: alert budget (rate limit) disabled",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_events.py::test_burst_of_developing_signals_cannot_flood_the_alert_budget_and_critical_"
+      "killed_by": "FAILED tests/test_live_events.py::test_burst_of_developing_signals_cannot_flood_the_alert_budget_and_the_windo"
     },
     {
       "mutant": "LIVE: misses / cancels of never-shown setups are announced",
@@ -686,6 +686,146 @@
       "mutant": "LIVE: journal expectancy ignores costs",
       "killed": true,
       "killed_by": "FAILED tests/test_live_gate.py::test_journal_v2_parse_observed_time_and_metrics"
+    },
+    {
+      "mutant": "LIVE: performance breakeven band removed (floating-point dust counts as a win)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_performance.py::test_metrics_of_the_reference_ledger_are_the_hand_calculated_ones"
+    },
+    {
+      "mutant": "LIVE: win rate counts breakevens in the denominator",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_performance.py::test_metrics_of_the_reference_ledger_are_the_hand_calculated_ones"
+    },
+    {
+      "mutant": "LIVE: profit factor 0 instead of n/a without a losing trade",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_performance.py::test_zero_trades_and_zero_gross_loss_are_handled"
+    },
+    {
+      "mutant": "LIVE: duplicate trade records accepted",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_performance.py::test_duplicates_are_refused_and_non_trades_never_enter_the_ledger"
+    },
+    {
+      "mutant": "LIVE: simulated balance mixes categories",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_performance.py::test_categories_are_never_mixed_and_balances_are_per_category_simulatio"
+    },
+    {
+      "mutant": "LIVE: commission ignored in trade costs",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_performance.py::test_hand_calculated_single_trades - a..."
+    },
+    {
+      "mutant": "LIVE: net P/L ignores costs",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_performance.py::test_hand_calculated_single_trades - a..."
+    },
+    {
+      "mutant": "LIVE: frozen planned risk excludes spread and slippage",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_performance.py::test_hand_calculated_single_trades - a..."
+    },
+    {
+      "mutant": "LIVE: breakeven does not end the win/loss streaks",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_performance.py::test_a_breakeven_trade_ends_both_streaks"
+    },
+    {
+      "mutant": "LIVE: maximum drawdown not tracked",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_performance.py::test_metrics_of_the_reference_ledger_are_the_hand_calculated_ones"
+    },
+    {
+      "mutant": "LIVE: 7-day period window wrong",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_performance.py::test_periods_and_custom_start - assert..."
+    },
+    {
+      "mutant": "LIVE: weekly closure ignores Friday evening",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_session.py::test_weekly_closure_is_friday_1700_to_sunday_1700_new_york_with_dst_handled"
+    },
+    {
+      "mutant": "LIVE: data never becomes stale",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_session.py::test_status_priority_closed_stale_unsupported_and_live"
+    },
+    {
+      "mutant": "LIVE: unsupported timeframe not detected",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_session.py::test_status_priority_closed_stale_unsupported_and_live"
+    },
+    {
+      "mutant": "LIVE: non-standard chart types accepted",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_session.py::test_status_priority_closed_stale_unsupported_and_live"
+    },
+    {
+      "mutant": "LIVE: live extremes use the whole candle instead of the OBSERVED prices since the trigger tick",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_chronology.py::test_a_candle_close_signal_is_not_rejected_by_what_its_own_candle_did_be"
+    },
+    {
+      "mutant": "LIVE: a candle-close signal is judged by its own earlier price range",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_chronology.py::test_a_candle_close_signal_is_not_rejected_by_what_its_own_candle_did_be"
+    },
+    {
+      "mutant": "LIVE: OCO first leg guessed from the candle open in live",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_chronology.py::test_live_oco_uses_the_observed_first_leg_not_the_leg_nearer_the_open"
+    },
+    {
+      "mutant": "LIVE: tracker never records which level was touched first",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_a_presented_market_setup_becomes_a_simulated_position_and_reaches_its"
+    },
+    {
+      "mutant": "LIVE: tracker counts the whole trigger candle (prices before the trigger tick)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_observed_position_management_is_driven_by_the_tracker_and_clock_exits"
+    },
+    {
+      "mutant": "LIVE: observed position management replaced by candle ranges",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_whipsaw_after_the_first_leg_was_presented_closes_the_loop_with_a_simu"
+    },
+    {
+      "mutant": "LIVE: observed tracker released on an unconfirmed tick (a later tick could erase an observed stop)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_chronology.py::test_stop_after_entry_is_a_stop_even_inside_the_entry_candle_and_is_neve"
+    },
+    {
+      "mutant": "LIVE: rolling alert window never expires",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_events.py::test_burst_of_developing_signals_cannot_flood_the_alert_budget_and_the_windo"
+    },
+    {
+      "mutant": "LIVE: every event of one tick costs a budget unit (no consolidation)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_events.py::test_events_of_one_tick_are_consolidated_into_one_delivery_that_costs_one_bu"
+    },
+    {
+      "mutant": "LIVE: setup identity not unique across candidates",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_a_presented_market_setup_becomes_a_simulated_position_and_reaches_its"
+    },
+    {
+      "mutant": "LIVE: unverified risk data still marks the entry as account-approved",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_chronology.py::test_unverified_risk_data_withdraws_the_account_approval_but_not_the_mar"
+    },
+    {
+      "mutant": "LIVE: static floor checked on equity only",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_chronology.py::test_static_floor_applies_to_balance_and_equity_independently_and_reset_"
+    },
+    {
+      "mutant": "LIVE: daily reset time assumed instead of confirmed",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_chronology.py::test_static_floor_applies_to_balance_and_equity_independently_and_reset_"
     }
   ]
 }
