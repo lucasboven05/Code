@@ -299,7 +299,7 @@ def test_v4_market_states_mirror_the_python_session_module_and_unused_rows_are_c
 def test_v4_performance_ledger_text_mirrors_the_python_definitions():
     t = _ind()
     assert "net > 0.005" in t and "net < -0.005" in t                                                                                 # half-a-cent breakeven band = performance.EPS
-    assert 'if pv.uid != (fwdT ? pfLastUidF : pfLastUidH)' in t and "closedNow = pv.on and pv.st != ST_MANAGE" in t                   # one record per setup identity and category
+    assert 'if not str.contains(seenT, "|" + pv.uid + "|")' in t and "closedNow = pv.on and pv.st != ST_MANAGE" in t                   # one record per setup identity and category
     assert "o_simLots := pSimLots" in t and "grossT = pv.dir * (pv.exitPx - pv.entry) * pv.simLots * cs" in t and "netT = grossT - costsT" in t   # frozen size; P/L from the frozen size
     assert "rT = pv.simRisk > 0.0 ? netT / pv.simRisk : 0.0" in t and "simBalF += netT" in t and "simBalH += netT" in t                  # R from the frozen planned risk; simulated balance per category
     assert '100.0 * pfW / pfDec' in t and "pfGp / math.abs(pfGl)" in t and "pfGl < 0.0" in t                                          # win rate = wins / (wins + losses); profit factor n/a without a losing trade
@@ -358,3 +358,14 @@ def test_v41_pine_text_mirrors_the_python_reference_for_approval_market_gate_tra
     gate = t[t.index("blockTxt = "):t.index("\n", t.index("blockTxt = "))]
     assert gate.index("BLOCKED: internal daily stop reached") < gate.index("UNVERIFIED: daily reset time not confirmed")                                  # hard breach outranks stale / reset
     assert gate.index("UNVERIFIED: balance / day-start balance missing") < gate.index("BLOCKED: internal daily stop reached")                            # but incomplete figures stay unverified
+
+
+def test_v41_pine_ledger_records_gross_exit_time_caps_and_exports_for_verification():
+    t = _ind()
+    assert 'str.tostring(netT) + ";" + str.tostring(rT) + ";" + str.tostring(costsT) + ";" + str.tostring(grossT) + "|"' in t                        # five fields: exit;net;R;costs;gross
+    assert "exitT = fwdT ? timenow : time + timeframe.in_seconds() * 1000" in t                                                                    # exit time, not bar-open time
+    assert "PF_CAP = 12000" in t and "pfDropH += 1" in t and "pfDropF += 1" in t and "f_dropOldest" in t                                           # bounded strings, dropped counters shown
+    assert "pfSeenH := seenN" in t and "pfSeenF := seenN" in t                                                                                     # duplicate guard beyond the last identity
+    assert "log.info(\"APEX_LEDGER_HISTORICAL" in t and "barstate.islastconfirmedhistory" in t                                                     # reproducible export
+    assert 'plot(simBalH, "Simulated equity - historical (closed trades)", display = display.data_window)' in t                                   # equity curve, data window only
+    assert "max CLOSED-TRADE drawdown" in t and "gross before costs" in t and "winners net" in t and "frozen SIMULATED size, not your account plan" in t

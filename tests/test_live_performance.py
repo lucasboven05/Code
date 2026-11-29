@@ -173,3 +173,17 @@ def test_v41_duplicates_and_skipped_trades_are_counted_once_and_reported():
     assert L.add(t) and not L.add(t)                                                           # the same setup identity cannot be recorded twice
     L.skipped += 1
     assert L.metrics("HISTORICAL_SIMULATION")["skipped"] == 1 and L.metrics("HISTORICAL_SIMULATION")["closed"] == 1
+
+
+def test_v41_pine_ledger_string_recomputes_to_the_same_numbers_as_the_python_ledger():
+    L = PF.Ledger(10_000.0)
+    ts = [trade(1, 1, 2000, 1990, 2020, 2020), trade(2, 1, 2000, 1990, 2020, 1985), trade(3, 1, 2000, 1990, 2020, 2000.0)]
+    for t in ts:
+        L.add(t)
+    line = "APEX_LEDGER_HISTORICAL dropped=0 skipped=0 init=10000 records(exit_ms;net;R;costs;gross)=|" + "".join(f"{t.exit_t};{t.net};{t.r};{t.costs};{t.gross}|" for t in ts)
+    recs, head = PF.parse_pine_ledger(line)
+    assert head["init"] == "10000" and len(recs) == 3
+    m, p = L.metrics("HISTORICAL_SIMULATION"), PF.metrics_from_pine_records(recs)
+    assert p["closed"] == m["closed"] and p["wins"] == m["wins"] and p["losses"] == m["losses"] and p["breakeven"] == m["breakeven"]
+    assert p["net"] == pytest.approx(m["net_profit"]) and p["max_drawdown"] == pytest.approx(m["max_drawdown"]) and p["gross_before_costs"] == pytest.approx(m["gross_before_costs"])
+    assert p["profit_factor"] == pytest.approx(m["profit_factor"]) and p["first_exit_t"] == m["first_exit_t"]

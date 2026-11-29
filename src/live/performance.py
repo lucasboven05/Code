@@ -158,3 +158,38 @@ def from_position(pos, *, symbol, c: Costs, lots, risk0, entry_t, exit_t, catego
         raise ValueError("only a closed position with an exit price can become a trade")
     return close_trade(uid=pos.uid, symbol=symbol, cand=pos.cand, d=pos.dir, entry_t=entry_t, exit_t=exit_t, entry=pos.entry, exit_px=pos.exit_px, stop0=pos.stop, tgt0=pos.tgt, lots=lots,
                        risk0=risk0, c=c, reason=pos.reason, category=category, feed=feed, sizing=sizing)
+
+
+def parse_pine_ledger(text: str) -> tuple[list[dict], dict]:
+    """V4.1 verification route: the Pine indicator logs `APEX_LEDGER_HISTORICAL dropped=.. skipped=.. init=.. records(exit_ms;net;R;costs;gross)=<records>` once at the last confirmed history bar
+    (TradingView Pine Logs). Paste that line (or just the `exit;net;R;costs[;gross]|...` records) here to recompute every panel number independently in Python. -> (records, header)."""
+    head = {}
+    body = text.strip()
+    if "records(" in body:
+        pre, body = body.split("=", 1)[0], body[body.index(")=") + 2:]
+        for part in text.split("records(")[0].split():
+            if "=" in part:
+                k, v = part.split("=", 1)
+                head[k] = v
+    recs = []
+    for rec in body.replace("\n", "").split("|"):
+        f = rec.strip().split(";")
+        if len(f) >= 4 and f[0]:
+            recs.append(dict(exit_t=int(float(f[0])), net=float(f[1]), r=float(f[2]), costs=float(f[3]), gross=float(f[4]) if len(f) >= 5 else None))
+    return recs, head
+
+
+def metrics_from_pine_records(recs: list[dict], initial: float = 10_000.0, from_ms: int = 0) -> dict:
+    """The same definitions as the Pine panel (wins / losses beyond the half-cent band, win rate = wins / (wins + losses), profit factor n/a without a loss, closed-trade drawdown)."""
+    ts = [x for x in recs if x["exit_t"] >= from_ms]
+    wins, losses = [x for x in ts if x["net"] > EPS], [x for x in ts if x["net"] < -EPS]
+    gp, gl = sum(x["net"] for x in wins), sum(x["net"] for x in losses)
+    eq = peak = dd = 0.0
+    for x in ts:
+        eq += x["net"]
+        peak = max(peak, eq)
+        dd = max(dd, peak - eq)
+    return dict(closed=len(ts), wins=len(wins), losses=len(losses), breakeven=len(ts) - len(wins) - len(losses), winners_net=gp, losers_net=gl, net=gp + gl, costs=sum(x["costs"] for x in ts),
+                gross_before_costs=sum(x["gross"] for x in ts) if ts and all(x["gross"] is not None for x in ts) else None, win_rate=(len(wins) / (len(wins) + len(losses))) if wins or losses else None,
+                profit_factor=(gp / abs(gl)) if gl < 0 else None, max_drawdown=dd, final_balance=initial + sum(x["net"] for x in ts),
+                first_exit_t=ts[0]["exit_t"] if ts else None, last_exit_t=ts[-1]["exit_t"] if ts else None)

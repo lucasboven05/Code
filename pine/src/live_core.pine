@@ -250,9 +250,10 @@ varip float t_ref = na
 varip float t_entry = na
 varip int t_entryIdx = 0
 varip string pfF = "|"             // FORWARD PAPER ledger: trades this script actually observed since it started (lost on a reload)
-varip string pfLastUidF = ""
 varip float simBalF = 0.0
 varip int pfSkipF = 0
+varip int pfDropF = 0               // V4.1: oldest records dropped when the string cap is reached (metrics then cover only the newest trades: shown on the panel)
+varip string pfSeenF = "|"          // V4.1: identities already recorded (duplicate guard beyond the last one)
 varip float t_lo = 1e18
 varip float t_hi = -1e18
 varip string t_first = ""
@@ -262,9 +263,10 @@ varip bool t_amb = false
 // committed copies of the position module state, readable BEFORE the position runs (the candidates need them): rolled back every tick like any `var`
 var string posUidC = ""
 var string pfH = "|"                 // HISTORICAL SIMULATION ledger (deterministic: recomputed from the chart's candles on every load)
-var string pfLastUidH = ""
 var float simBalH = na
 var int pfSkipH = 0
+var int pfDropH = 0
+var string pfSeenH = "|"
 var int posCandC = -1
 var bool posOpenC = false
 var bool posAnyC = false
@@ -924,31 +926,48 @@ PV pv = f_pos(adoptLive or adoptHist, adI, adUid, adDir, adKind, adEntry, adEntr
 if barstate.isfirst
     simBalH := simBal0
     simBalF := simBal0
+PF_CAP = 12000                       // V4.1 characters per ledger string (about 250 records); the Pine string-length limit is UNVERIFIED, so the ledger never grows without bound
+f_dropOldest(string led) =>
+    int cut = str.pos(str.substring(led, 1), "|")
+    cut >= 0 ? "|" + str.substring(led, cut + 2) : "|"
 bool closedNow = pv.on and pv.st != ST_MANAGE and not na(pv.exitPx) and pv.exitPx > 0.0
 if closedNow
     bool fwdT = pv.obs
-    if pv.uid != (fwdT ? pfLastUidF : pfLastUidH)
+    string seenT = fwdT ? pfSeenF : pfSeenH
+    if not str.contains(seenT, "|" + pv.uid + "|")                                   // V4.1: never the same setup identity twice in a category
+        string seenN = str.length(seenT) > PF_CAP ? "|" + pv.uid + "|" : seenT + pv.uid + "|"
+        if fwdT
+            pfSeenF := seenN
+        else
+            pfSeenH := seenN
         if na(pv.simLots)
             if fwdT
                 pfSkipF += 1
-                pfLastUidF := pv.uid
             else
                 pfSkipH += 1
-                pfLastUidH := pv.uid
         else
             grossT = pv.dir * (pv.exitPx - pv.entry) * pv.simLots * cs
             costsT = pv.simLots * (spreadEst + slipEst) * cs + pv.simLots * commUsd
             netT = grossT - costsT
             rT = pv.simRisk > 0.0 ? netT / pv.simRisk : 0.0
-            rec = str.tostring(time) + ";" + str.tostring(netT) + ";" + str.tostring(rT) + ";" + str.tostring(costsT) + "|"
+            exitT = fwdT ? timenow : time + timeframe.in_seconds() * 1000          // V4.1: the EXIT time (candle close for history), not the bar-open time
+            rec = str.tostring(exitT, "#") + ";" + str.tostring(netT) + ";" + str.tostring(rT) + ";" + str.tostring(costsT) + ";" + str.tostring(grossT) + "|"
             if fwdT
                 pfF := pfF + rec
-                pfLastUidF := pv.uid
                 simBalF += netT
+                if str.length(pfF) > PF_CAP
+                    pfF := f_dropOldest(pfF)
+                    pfDropF += 1
             else
                 pfH := pfH + rec
-                pfLastUidH := pv.uid
                 simBalH += netT
+                if str.length(pfH) > PF_CAP
+                    pfH := f_dropOldest(pfH)
+                    pfDropH += 1
+if barstate.islastconfirmedhistory
+    log.info("APEX_LEDGER_HISTORICAL dropped=" + str.tostring(pfDropH) + " skipped=" + str.tostring(pfSkipH) + " init=" + str.tostring(simBal0) + " records(exit_ms;net;R;costs;gross)=" + pfH)       // V4.1: reproducible export: tools/ledger_cli.py --pine-ledger
+plot(simBalH, "Simulated equity - historical (closed trades)", display = display.data_window)
+plot(simBalF, "Simulated equity - forward paper (closed trades)", display = display.data_window)
 // ==== EVENT LEDGER (varip) END
 // E2 cooldown restarts at the (simulated) exit of an E2 position, as in the Python strategy (last signal OR observed exit)
 if pv.on and pv.st != ST_MANAGE and pv.termIdx == bar_index and pv.cand == 4

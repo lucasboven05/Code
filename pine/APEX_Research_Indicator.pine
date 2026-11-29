@@ -831,9 +831,10 @@ varip float t_ref = na
 varip float t_entry = na
 varip int t_entryIdx = 0
 varip string pfF = "|"             // FORWARD PAPER ledger: trades this script actually observed since it started (lost on a reload)
-varip string pfLastUidF = ""
 varip float simBalF = 0.0
 varip int pfSkipF = 0
+varip int pfDropF = 0               // V4.1: oldest records dropped when the string cap is reached (metrics then cover only the newest trades: shown on the panel)
+varip string pfSeenF = "|"          // V4.1: identities already recorded (duplicate guard beyond the last one)
 varip float t_lo = 1e18
 varip float t_hi = -1e18
 varip string t_first = ""
@@ -843,9 +844,10 @@ varip bool t_amb = false
 // committed copies of the position module state, readable BEFORE the position runs (the candidates need them): rolled back every tick like any `var`
 var string posUidC = ""
 var string pfH = "|"                 // HISTORICAL SIMULATION ledger (deterministic: recomputed from the chart's candles on every load)
-var string pfLastUidH = ""
 var float simBalH = na
 var int pfSkipH = 0
+var int pfDropH = 0
+var string pfSeenH = "|"
 var int posCandC = -1
 var bool posOpenC = false
 var bool posAnyC = false
@@ -1505,31 +1507,48 @@ PV pv = f_pos(adoptLive or adoptHist, adI, adUid, adDir, adKind, adEntry, adEntr
 if barstate.isfirst
     simBalH := simBal0
     simBalF := simBal0
+PF_CAP = 12000                       // V4.1 characters per ledger string (about 250 records); the Pine string-length limit is UNVERIFIED, so the ledger never grows without bound
+f_dropOldest(string led) =>
+    int cut = str.pos(str.substring(led, 1), "|")
+    cut >= 0 ? "|" + str.substring(led, cut + 2) : "|"
 bool closedNow = pv.on and pv.st != ST_MANAGE and not na(pv.exitPx) and pv.exitPx > 0.0
 if closedNow
     bool fwdT = pv.obs
-    if pv.uid != (fwdT ? pfLastUidF : pfLastUidH)
+    string seenT = fwdT ? pfSeenF : pfSeenH
+    if not str.contains(seenT, "|" + pv.uid + "|")                                   // V4.1: never the same setup identity twice in a category
+        string seenN = str.length(seenT) > PF_CAP ? "|" + pv.uid + "|" : seenT + pv.uid + "|"
+        if fwdT
+            pfSeenF := seenN
+        else
+            pfSeenH := seenN
         if na(pv.simLots)
             if fwdT
                 pfSkipF += 1
-                pfLastUidF := pv.uid
             else
                 pfSkipH += 1
-                pfLastUidH := pv.uid
         else
             grossT = pv.dir * (pv.exitPx - pv.entry) * pv.simLots * cs
             costsT = pv.simLots * (spreadEst + slipEst) * cs + pv.simLots * commUsd
             netT = grossT - costsT
             rT = pv.simRisk > 0.0 ? netT / pv.simRisk : 0.0
-            rec = str.tostring(time) + ";" + str.tostring(netT) + ";" + str.tostring(rT) + ";" + str.tostring(costsT) + "|"
+            exitT = fwdT ? timenow : time + timeframe.in_seconds() * 1000          // V4.1: the EXIT time (candle close for history), not the bar-open time
+            rec = str.tostring(exitT, "#") + ";" + str.tostring(netT) + ";" + str.tostring(rT) + ";" + str.tostring(costsT) + ";" + str.tostring(grossT) + "|"
             if fwdT
                 pfF := pfF + rec
-                pfLastUidF := pv.uid
                 simBalF += netT
+                if str.length(pfF) > PF_CAP
+                    pfF := f_dropOldest(pfF)
+                    pfDropF += 1
             else
                 pfH := pfH + rec
-                pfLastUidH := pv.uid
                 simBalH += netT
+                if str.length(pfH) > PF_CAP
+                    pfH := f_dropOldest(pfH)
+                    pfDropH += 1
+if barstate.islastconfirmedhistory
+    log.info("APEX_LEDGER_HISTORICAL dropped=" + str.tostring(pfDropH) + " skipped=" + str.tostring(pfSkipH) + " init=" + str.tostring(simBal0) + " records(exit_ms;net;R;costs;gross)=" + pfH)       // V4.1: reproducible export: tools/ledger_cli.py --pine-ledger
+plot(simBalH, "Simulated equity - historical (closed trades)", display = display.data_window)
+plot(simBalF, "Simulated equity - forward paper (closed trades)", display = display.data_window)
 // ==== EVENT LEDGER (varip) END
 // E2 cooldown restarts at the (simulated) exit of an E2 position, as in the Python strategy (last signal OR observed exit)
 if pv.on and pv.st != ST_MANAGE and pv.termIdx == bar_index and pv.cand == 4
@@ -2203,6 +2222,9 @@ f_perf(string led, int fromMs) =>
     float peak = 0.0
     float dd = 0.0
     float sumR = 0.0
+    float grossAll = 0.0
+    int firstT = 0
+    int lastT = 0
     int cw = 0
     int cl = 0
     int bw = 0
@@ -2216,6 +2238,11 @@ f_perf(string led, int fromMs) =>
                 n += 1
                 sumR += str.tonumber(f.get(2))
                 costs += str.tonumber(f.get(3))
+                if f.size() >= 5
+                    grossAll += str.tonumber(f.get(4))
+                int exT = int(str.tonumber(f.get(0)))
+                firstT := firstT == 0 ? exT : math.min(firstT, exT)
+                lastT := math.max(lastT, exT)
                 eq += net
                 peak := math.max(peak, eq)
                 dd := math.max(dd, peak - eq)
@@ -2234,7 +2261,7 @@ f_perf(string led, int fromMs) =>
                     cl := 0
                 bw := math.max(bw, cw)
                 bl := math.max(bl, cl)
-    [n, wins, losses, gp, gl, costs, dd, bw, bl, sumR]
+    [n, wins, losses, gp, gl, costs, dd, bw, bl, sumR, grossAll, firstT, lastT]
 sessStartTs = timestamp("America/New_York", year(timenow, "America/New_York"), month(timenow, "America/New_York"), dayofmonth(timenow, "America/New_York"), 17, 0, 0) - (nowNyMin < 1020 ? 86400000 : 0)
 perfFrom = perfPeriod == "Today" ? sessStartTs : perfPeriod == "Last 7 days" ? timenow - 7 * 86400000 : perfPeriod == "Last 30 days" ? timenow - 30 * 86400000 : perfPeriod == "Last 90 days" ? timenow - 90 * 86400000 : perfPeriod == "Custom start" ? perfStart : 0
 isFwdCat = str.startswith(perfCat, "FORWARD")
@@ -2249,8 +2276,11 @@ if barstate.islast and showDash
     table.clear(pnl, 0, 0, 0, 13)
     table.clear(perfT, 0, 0, 0, 7)
     table.clear(resT, 0, 0, 1, 16)
-    [pfN, pfW, pfL, pfGp, pfGl, pfCost, pfDd, pfBw, pfBl, pfSumR] = f_perf(perfLed, perfFrom)
+    [pfN, pfW, pfL, pfGp, pfGl, pfCost, pfDd, pfBw, pfBl, pfSumR, pfGrossAll, pfFirst, pfLast] = f_perf(perfLed, perfFrom)
     pfDec = pfW + pfL                                                                 // declared at the COMMON scope: used by the strip and by the panel (V4.1: compile error fix)
+    pfDropN = isFwdCat ? pfDropF : pfDropH
+    pfSkipN = isFwdCat ? pfSkipF : pfSkipH
+    covTxt = (pfN > 0 ? "exits " + str.format_time(pfFirst, "yyyy-MM-dd", "UTC") + " .. " + str.format_time(pfLast, "yyyy-MM-dd", "UTC") : "no closed trades in this period") + (pfDropN > 0 ? " | OLDEST " + str.tostring(pfDropN) + " TRADES DROPPED (string cap): metrics cover the newest only" : "") + (pfSkipN > 0 ? " | " + str.tostring(pfSkipN) + " skipped (no valid size)" : "")
     int r = 0
     f_put(pnl, r, "APEX  ·  EXPERIMENTAL" + (isSimple ? "" : "  ·  " + roleTxt), subCol, panelBg, pSizeS)
     r += 1
@@ -2345,11 +2375,11 @@ if barstate.islast and showDash
         pfNet = pfGp + pfGl
         f_put(perfT, 0, "PERFORMANCE - " + catShort + " - " + periodShort + "\n" + (isActCat ? "ACTUAL executions can only be recorded / imported by you: none inside Pine" : "n=" + str.tostring(pfN) + (pfN < 30 ? " INSUFFICIENT SAMPLE: no conclusion" : " (still not validation)")), color.orange, panelBg, pSizeS)
         f_put(perfT, 1, "closed " + str.tostring(pfN) + "  wins " + str.tostring(pfW) + "  losses " + str.tostring(pfL) + "  breakeven " + str.tostring(pfN - pfW - pfL) + "\nwin rate " + (pfDec > 0 ? str.tostring(100.0 * pfW / pfDec, "#.#") + "%" : "n/a") + " (wins / (wins + losses))", txtCol, panelBg, pSizeS)
-        f_put(perfT, 2, "net " + f_money(pfNet) + "  gross profit " + f_money(pfGp) + "  gross loss " + f_money(pfGl) + "\nprofit factor " + (pfGl < 0.0 ? str.tostring(pfGp / math.abs(pfGl), "#.##") : "n/a") + "  costs paid " + f_money(-pfCost), txtCol, panelBg, pSizeS)
+        f_put(perfT, 2, "NET " + f_money(pfNet) + " = gross before costs " + f_money(pfGrossAll) + " - costs " + f_money(-pfCost) + "\nwinners net " + f_money(pfGp) + "  losers net " + f_money(pfGl) + "  profit factor " + (pfGl < 0.0 ? str.tostring(pfGp / math.abs(pfGl), "#.##") : "n/a (no losing trade)"), txtCol, panelBg, pSizeS)
         f_put(perfT, 3, "expectancy " + (pfN > 0 ? f_money(pfNet / pfN) + " / " + (pfSumR >= 0.0 ? "+" : "") + str.tostring(pfSumR / pfN, "#.##") + "R" : "n/a") + "\navg win " + (pfW > 0 ? f_money(pfGp / pfW) : "n/a") + "  avg loss " + (pfL > 0 ? f_money(pfGl / pfL) : "n/a"), txtCol, panelBg, pSizeS)
-        f_put(perfT, 4, "max drawdown $" + str.tostring(pfDd, "#.00") + "\nmax consecutive wins " + str.tostring(pfBw) + "  losses " + str.tostring(pfBl), txtCol, panelBg, pSizeS)
-        f_put(perfT, 5, f_wrap("ASSUMPTIONS feed " + syminfo.tickerid + " " + timeframe.period + "; sizing " + simMode + " (" + (simMode == "Fixed lots" ? str.tostring(simLots, "#.00") + " lots" : str.tostring(simRiskPct, "#.##") + "% of the simulated balance") + "), initial simulated balance $" + str.tostring(simBal0, "#") + " (not your typed balance); costs spread " + str.tostring(spreadEst, format.mintick) + " + slip " + str.tostring(slipEst, format.mintick) + " + comm " + str.tostring(commUsd, "#.0#") + "/lot; stop fills at the stop (gap open if worse); trades skipped for sizing: " + str.tostring(isFwdCat ? pfSkipF : pfSkipH), 44), subCol, panelBg, pSizeS)
-        f_put(perfT, 6, f_wrap("STATUS EXPERIMENTAL - NOT VALIDATED. Simulated selected trades only (preparation alerts, blocked signals, missed entries and cancelled setups are not trades). " + (isFwdCat ? "Forward paper is lost on a script reload: keep the alert journal lines." : "History uses documented conservative assumptions (a candle with an ambiguous order resolves against the trade)."), 44), subCol, panelBg, pSizeS)
+        f_put(perfT, 4, "max CLOSED-TRADE drawdown $" + str.tostring(pfDd, "#.00") + " (floating equity not included)\nmax consecutive wins " + str.tostring(pfBw) + "  losses " + str.tostring(pfBl), txtCol, panelBg, pSizeS)
+        f_put(perfT, 5, f_wrap("ASSUMPTIONS (frozen SIMULATED size, not your account plan) feed " + syminfo.tickerid + " " + timeframe.period + "; sizing " + simMode + " (" + (simMode == "Fixed lots" ? str.tostring(simLots, "#.00") + " lots" : str.tostring(simRiskPct, "#.##") + "% of the simulated balance") + "), initial simulated balance $" + str.tostring(simBal0, "#") + " (not your typed balance); costs spread " + str.tostring(spreadEst, format.mintick) + " + slip " + str.tostring(slipEst, format.mintick) + " + comm " + str.tostring(commUsd, "#.0#") + "/lot; stop fills at the stop (gap open if worse); trades skipped for sizing: " + str.tostring(isFwdCat ? pfSkipF : pfSkipH), 44), subCol, panelBg, pSizeS)
+        f_put(perfT, 6, f_wrap("COVERAGE " + covTxt + ". STATUS EXPERIMENTAL - NOT VALIDATED. Simulated selected trades only (preparation alerts, blocked signals, missed entries and cancelled setups are not trades). " + (isFwdCat ? "Forward paper is lost on a script reload: keep the alert journal lines." : "History uses documented conservative assumptions (a candle with an ambiguous order resolves against the trade)."), 44), subCol, panelBg, pSizeS)
     if isResearch
         f_row(resT, 0, "Candidate states", "selection: " + setupSel, color.orange)
         for i = 0 to 5

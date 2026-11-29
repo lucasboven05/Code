@@ -16,10 +16,22 @@ from live import journal, performance  # noqa: E402
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("alerts", help="text file containing the alert messages / journal lines")
+    ap.add_argument("alerts", nargs="?", help="text file containing the alert messages / journal lines")
+    ap.add_argument("--pine-ledger", help="text file holding the APEX_LEDGER_HISTORICAL line from the TradingView Pine Logs: recomputes the Pine panel numbers independently")
     ap.add_argument("--cost-r", type=float, default=0.0, help="assumed cost per trade in R (default 0)")
     ap.add_argument("--actual", help="CSV of trades YOU executed: uid,symbol,cand,dir,entry_t,exit_t,entry,exit,lots,net[,risk0]")
     a = ap.parse_args(argv)
+    if a.pine_ledger:
+        recs, head = performance.parse_pine_ledger(Path(a.pine_ledger).read_text(encoding="utf-8", errors="replace"))
+        m = performance.metrics_from_pine_records(recs, float(head.get("init", 10000.0)))
+        print("Independent recomputation of the Pine HISTORICAL SIMULATION ledger (header:", head, ")")
+        for k, v in m.items():
+            print(f"  {k}: {v}")
+        print("This verifies the arithmetic of the Pine ledger only; it is a simulation, not evidence of an edge.")
+        if not a.alerts:
+            return 0
+    if not a.alerts:
+        ap.error("give an alerts file or --pine-ledger")
     events = journal.parse(Path(a.alerts).read_text(encoding="utf-8", errors="replace"))
     print(journal.report(events, a.cost_r))
     print("\nObserved events are copies of what the script actually requested; delivery by TradingView is not verifiable.")
