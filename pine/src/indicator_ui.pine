@@ -98,7 +98,9 @@ f_riskTxt() =>
     [pok, pl, pls, pw] = f_plan(f_sizeEntry(), vStop)
     string t = ""
     twoSided = dState == ST_WAITENTRY and fmv.oL and fmv.oS
-    if twoSided
+    if eligTxt != "ELIGIBLE"
+        t := "size not shown: account data " + eligTxt + " (a size is shown only while the risk data is verified and eligible)"
+    else if twoSided
         t := "size is set when a direction triggers"
     else if not pok
         t := "budget $" + str.tostring(allowedRisk, "#.00") + " - size not shown: " + pw
@@ -108,7 +110,8 @@ f_riskTxt() =>
 f_rrTxt() =>
     string t = ""
     if vDir != 0
-        t := str.tostring(f_netRR(not na(vEntry) ? vEntry : vRef, vStop, vTgt, vDir, estCost), "#.0#") + " after est. costs"
+        float seR = f_sizeEntry()                                                    // V4.1: the SAME current executable-price estimate that sizes the position
+        t := str.tostring(f_netRR(na(seR) ? vRef : seR, vStop, vTgt, vDir, estCost), "#.0#") + " after est. costs"
     else
         if fmv.oL
             t := "buy " + str.tostring(f_netRR(fmv.xL, fmv.sL, fmv.gL, 1, estCost), "#.0#")
@@ -402,6 +405,9 @@ if isRt
             idKey = dId + "#" + dispEv
             nHit = f_cntGet(a_counts, idKey) + 1
             a_counts := f_cntSet(a_counts, idKey, nHit)
+            if dispEv == "WAIT FOR ENTRY" or dispEv == "BUY NOW" or dispEv == "SELL NOW"
+                a_plLots := na                                              // V4.1: every NEW setup / presentation starts with NO frozen size (an unapproved one never inherits an old one)
+                a_plLoss := na
             if dispEv == "BUY NOW" or dispEv == "SELL NOW"
                 a_presented := a_presented + dId + "|"
                 if dApproved

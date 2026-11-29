@@ -118,7 +118,7 @@ def test_pine_risk_gate_texts_priority_and_formulas_mirror_risk_gate_py():
     t = _ind()
     ok = dict(balance=10000.0, day_start_balance=10000.0, stamp_age_hours=1.0)
     g = lambda **kw: gate(**{**ok, **kw})["status"]  # noqa: E731
-    order = [g(day_start_balance=0.0), g(stamp_age_hours=-5.0), g(stamp_age_hours=None), g(stamp_before_reset=True), g(float_pl=-100.0), g(balance=9000.0, day_start_balance=9000.0),
+    order = [g(day_start_balance=0.0), g(float_pl=-100.0), g(balance=9000.0, day_start_balance=9000.0), g(stamp_age_hours=-5.0), g(stamp_age_hours=None), g(stamp_before_reset=True),
              g(trades_today=2), g(news=True), g(risk_pct=0.0),
              g(ny_minute=1000), g(ny_dow=4, ny_minute=970), g(ny_dow=6, ny_minute=600), g(balance=9020.0, day_start_balance=9020.0), g()]
     pos = [t.index('"' + s_ + '"') for s_ in order]
@@ -343,3 +343,18 @@ def test_undefined_identifier_lint_catches_a_typo_and_the_shipped_scripts_are_cl
     assert chk.undefined_identifiers("x = 1\ny = x + 1\n") == []
     for f in ("APEX_Research_Indicator.pine", "APEX_Research_Strategy.pine"):
         assert chk.undefined_identifiers((ROOT / "pine" / f).read_text(encoding="utf-8")) == [], f
+
+
+def test_v41_pine_text_mirrors_the_python_reference_for_approval_market_gate_tracker_and_gap_exit():
+    t = _ind()
+    assert "q_approved := aok and pUnverified == \"\" and (not pObserved or pkx)" in t and "[pkx, plx, plsx, pwx] = f_plan(close, q_stop)" in t      # approval needs a successful current-price plan
+    assert "liveOn = barstate.isrealtime and mktState == 0" in t and "(not barstate.isrealtime or mktState == 0)" in t                                    # no new development / arming while the market is unavailable
+    assert "(pObserved and mktState != 0) ? (pBlocked != \"\" ? pBlocked : MARKET_UNAVAILABLE)" in t
+    assert "t_uid == \"\" and mktState == 0 and nOppT == 1 and f_isOpp(mt)" in t and "t_untr := " in t                                                      # only the sole selected opportunity owns the tracker
+    assert "o_exitPx := na(t_hit) ? o_stop : t_hit" in t and "t_hit := t_d > 0 ? math.min(t_stop, trkLoC) : math.max(t_stop, trkHiC)" in t               # gap-aware observed exit
+    assert 'if eligTxt != "ELIGIBLE"' in t and "size not shown: account data" in t                                                                       # no lot sizes for unverified data
+    assert "float seR = f_sizeEntry()" in t                                                                                                              # net R:R from the same entry estimate as the size
+    assert 'if dispEv == "WAIT FOR ENTRY" or dispEv == "BUY NOW" or dispEv == "SELL NOW"\n                a_plLots := na' in t                              # every new setup resets the frozen size
+    gate = t[t.index("blockTxt = "):t.index("\n", t.index("blockTxt = "))]
+    assert gate.index("BLOCKED: internal daily stop reached") < gate.index("UNVERIFIED: daily reset time not confirmed")                                  # hard breach outranks stale / reset
+    assert gate.index("UNVERIFIED: balance / day-start balance missing") < gate.index("BLOCKED: internal daily stop reached")                            # but incomplete figures stay unverified
