@@ -1,6 +1,6 @@
 {
-  "mutants": 114,
-  "killed": 114,
+  "mutants": 137,
+  "killed": 137,
   "details": [
     {
       "mutant": "long market entry pays BID instead of ASK",
@@ -500,77 +500,192 @@
     {
       "mutant": "LIVE: WAIT FOR ENTRY expiry off by one bar",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_expiry_boundary_is_exact - asse..."
+      "killed_by": "FAILED tests/test_live_candidate.py::test_expiry_boundary_is_exact_and_invalidation_needs_a_confirmed_bar"
     },
     {
       "mutant": "LIVE: invalidation counted on an unfinished bar",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_invalidation_only_counts_on_a_confirmed_bar_and_whipsaw_cancels"
+      "killed_by": "FAILED tests/test_live_candidate.py::test_expiry_boundary_is_exact_and_invalidation_needs_a_confirmed_bar"
+    },
+    {
+      "mutant": "LIVE: frozen far-edge invalidation ignored",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_candidate.py::test_far_edge_invalidation_uses_the_original_frozen_zone_not_a_live_atr"
     },
     {
       "mutant": "LIVE: whipsaw (both stop levels crossed) not cancelled",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_invalidation_only_counts_on_a_confirmed_bar_and_whipsaw_cancels"
+      "killed_by": "FAILED tests/test_live_candidate.py::test_oco_whipsaw_both_levels_crossed_in_one_candle_cancels_and_records_th"
     },
     {
       "mutant": "LIVE: stop-order gap-through filled at the level instead of the open",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_stop_order_gap_within_tolerance_fills_at_the_open_and_beyond_it_"
+      "killed_by": "FAILED tests/test_live_candidate.py::test_gap_entries_geometry_and_same_candle_touches"
     },
     {
-      "mutant": "LIVE: pending-order chase tolerance disabled",
+      "mutant": "LIVE: current-price range check removed from the availability test",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_stop_order_gap_within_tolerance_fills_at_the_open_and_beyond_it_"
+      "killed_by": "FAILED tests/test_live_candidate.py::test_pending_trigger_is_available_only_while_the_current_price_is_inside_"
     },
     {
-      "mutant": "LIVE: market trigger enters at the signal close instead of the NEXT open",
+      "mutant": "LIVE: stop-already-touched check removed from the availability test",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_market_trigger_uses_the_next_open_and_applies_the_chase_and_actu"
+      "killed_by": "FAILED tests/test_live_candidate.py::test_stop_target_expiry_rr_and_risk_gate_each_make_the_entry_unavailable_"
     },
     {
-      "mutant": "LIVE: same-bar stop+target resolved in favour of the target",
+      "mutant": "LIVE: entry window (signal age) not enforced",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_management_stop_first_time_exit_clock_exit_and_unrealised_r"
+      "killed_by": "FAILED tests/test_live_candidate.py::test_pending_trigger_is_available_only_while_the_current_price_is_inside_"
     },
     {
-      "mutant": "LIVE: setups armed on an unfinished bar",
+      "mutant": "LIVE: risk gate not re-checked at the pending trigger",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_developing_states_follow_the_live_flags_and_never_bypass_the_clo"
+      "killed_by": "FAILED tests/test_live_candidate.py::test_risk_gate_is_rechecked_at_the_pending_trigger_and_during_the_trigger"
     },
     {
-      "mutant": "LIVE: terminal state shown one bar too long",
+      "mutant": "LIVE: risk gate not part of the continuous availability test",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_stop_order_setup_waits_triggers_manages_and_reaches_the_target_w"
+      "killed_by": "FAILED tests/test_live_candidate.py::test_stop_target_expiry_rr_and_risk_gate_each_make_the_entry_unavailable_"
     },
     {
       "mutant": "LIVE: net R:R ignores estimated costs",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_risk_gate_formulas_priorities_staleness_and_sizing"
+      "killed_by": "FAILED tests/test_live_candidate.py::test_stop_target_expiry_rr_and_risk_gate_each_make_the_entry_unavailable_"
     },
     {
-      "mutant": "LIVE: arbitration picks one of several actionable candidates instead of abstaining",
+      "mutant": "LIVE: market trigger simulated fill at the signal close instead of the NEXT open",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_arbitration_abstains_on_multiple_actionable_candidates_and_is_al"
+      "killed_by": "FAILED tests/test_live_candidate.py::test_market_trigger_is_available_at_the_close_and_its_simulated_fill_is_t"
     },
     {
-      "mutant": "LIVE: daily limit uses balance only (not the higher of balance and equity)",
+      "mutant": "LIVE: invalid geometry accepted at arming",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_risk_gate_formulas_priorities_staleness_and_sizing"
+      "killed_by": "FAILED tests/test_live_candidate.py::test_gap_entries_geometry_and_same_candle_touches"
     },
     {
-      "mutant": "LIVE: floor safeguard missing from allowed risk",
+      "mutant": "LIVE: gap beyond the stop accepted as an entry",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_risk_gate_formulas_priorities_staleness_and_sizing"
+      "killed_by": "FAILED tests/test_live_candidate.py::test_gap_entries_geometry_and_same_candle_touches"
+    },
+    {
+      "mutant": "LIVE: adopted setup shown as a missed entry instead of handed off",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_a_presented_market_setup_becomes_a_simulated_position_and_reaches_its"
+    },
+    {
+      "mutant": "LIVE: setups armed on an unfinished bar",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_candidate.py::test_developing_states_follow_the_live_flags_and_a_signal_needs_a_confirm"
+    },
+    {
+      "mutant": "LIVE: position resolves same-candle stop+target in favour of the target",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_position_management_rules_are_conservative"
+    },
+    {
+      "mutant": "LIVE: trigger-candle stop touch ignored",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_position_management_rules_are_conservative"
+    },
+    {
+      "mutant": "LIVE: clock exit applied on an unfinished bar",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_position_management_rules_are_conservative"
+    },
+    {
+      "mutant": "LIVE: arbitration picks one of several opportunities instead of abstaining",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_ghost_trades_are_impossible_an_opportunity_that_was_never_presented_i"
+    },
+    {
+      "mutant": "LIVE: a new candidate can hide the monitored position",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_a_new_candidate_never_hides_a_monitored_position_and_its_exit_is_deli"
+    },
+    {
+      "mutant": "LIVE: withdrawal also fires intrabar (flicker floods)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_events.py::test_prepare_never_suppresses_the_entry_and_the_entry_never_suppresses_a_can"
+    },
+    {
+      "mutant": "LIVE: displayed event identity not de-duplicated (repeated ticks re-alert)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_a_suppressed_candidate_does_not_reappear_as_a_fresh_entry_unless_it_p"
+    },
+    {
+      "mutant": "LIVE: alert budget (rate limit) disabled",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_events.py::test_burst_of_developing_signals_cannot_flood_the_alert_budget_and_critical_"
+    },
+    {
+      "mutant": "LIVE: misses / cancels of never-shown setups are announced",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_history_positions_are_review_only_and_are_discarded_when_going_live"
+    },
+    {
+      "mutant": "LIVE: availability flapping not capped",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_events.py::test_a_vanished_warning_is_withdrawn_only_on_the_close_and_flicker_is_silent"
+    },
+    {
+      "mutant": "LIVE: any triggered setup becomes a position (ghost trades)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_ghost_trades_are_impossible_an_opportunity_that_was_never_presented_i"
+    },
+    {
+      "mutant": "LIVE: review-only history position carried into the live view",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_history_positions_are_review_only_and_are_discarded_when_going_live"
+    },
+    {
+      "mutant": "LIVE: new entries not blocked while a position is monitored",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_position.py::test_a_new_candidate_never_hides_a_monitored_position_and_its_exit_is_deli"
+    },
+    {
+      "mutant": "LIVE: daily room computed from realised P/L only (old formula)",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_gate.py::test_daily_drawdown_regression_equity_start_above_balance_start"
+    },
+    {
+      "mutant": "LIVE: internal daily allowance missing",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_gate.py::test_daily_drawdown_regression_equity_start_above_balance_start"
+    },
+    {
+      "mutant": "LIVE: manually reported open exposure ignored",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_gate.py::test_internal_allowance_and_open_exposure_reduce_the_allowed_risk"
+    },
+    {
+      "mutant": "LIVE: future risk timestamp accepted",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_gate.py::test_three_valued_eligibility_unverified_never_becomes_actionable"
     },
     {
       "mutant": "LIVE: stale risk inputs no longer block",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_risk_gate_formulas_priorities_staleness_and_sizing"
+      "killed_by": "FAILED tests/test_live_gate.py::test_three_valued_eligibility_unverified_never_becomes_actionable"
+    },
+    {
+      "mutant": "LIVE: planned size ignores spread, slippage and commission",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_gate.py::test_plan_size_includes_costs_specs_margin_and_never_works_without_verified_sp"
+    },
+    {
+      "mutant": "LIVE: margin cap not enforced",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_gate.py::test_plan_size_includes_costs_specs_margin_and_never_works_without_verified_sp"
+    },
+    {
+      "mutant": "LIVE: journal lead time uses the candle time instead of the observed time",
+      "killed": true,
+      "killed_by": "FAILED tests/test_live_gate.py::test_journal_v2_parse_observed_time_and_metrics"
     },
     {
       "mutant": "LIVE: journal expectancy ignores costs",
       "killed": true,
-      "killed_by": "FAILED tests/test_live_state_machine.py::test_journal_parse_and_metrics_from_explicit_lines"
+      "killed_by": "FAILED tests/test_live_gate.py::test_journal_v2_parse_observed_time_and_metrics"
     }
   ]
 }

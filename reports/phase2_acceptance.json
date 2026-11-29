@@ -1,6 +1,6 @@
 {
   "pytest_totals": {
-    "passed": 422,
+    "passed": 468,
     "failed": 0,
     "skipped": 0
   },
@@ -55,7 +55,27 @@
       "failed": 0,
       "skipped": 0
     },
-    "test_live_state_machine": {
+    "test_live_candidate": {
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_live_events": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_live_gate": {
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_live_position": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_live_scenarios": {
       "passed": 14,
       "failed": 0,
       "skipped": 0
@@ -66,7 +86,7 @@
       "skipped": 0
     },
     "test_pine": {
-      "passed": 14,
+      "passed": 19,
       "failed": 0,
       "skipped": 0
     },
@@ -136,7 +156,7 @@
   "criteria": {
     "A1": {
       "pass": true,
-      "evidence": "422 passed, 0 failed, 0 skipped"
+      "evidence": "468 passed, 0 failed, 0 skipped"
     },
     "A2": {
       "pass": true,
@@ -184,7 +204,7 @@
     },
     "A5": {
       "pass": true,
-      "evidence": "114/114 mutants killed"
+      "evidence": "137/137 mutants killed"
     },
     "A9": {
       "pass": true,
@@ -224,13 +244,13 @@
     },
     "A23": {
       "pass": true,
-      "evidence": "14 Pine tests passed (scripts in sync with the shared engine, offline parse, non-repainting/confirmed-bar lint, lint self-test). Compile status in TradingView: UNVERIFIED."
+      "evidence": "19 Pine tests passed (scripts in sync with the shared engine, offline parse, non-repainting/confirmed-bar lint, lint self-test). Compile status in TradingView: UNVERIFIED."
     },
     "A24": {
       "pass": true,
-      "evidence": "14 state-machine/arbiter/risk-gate/journal tests passed (exact transitions, expiry, invalidation, whipsaw, gaps, missed entry, idempotence, random-walk invariants); live mutants killed 15/15. EXPERIMENTAL: no performance was computed; Pine behaviour is UNVERIFIED (mirrors this reference)."
+      "evidence": "55 live-engine tests passed (continuous entry availability, frozen tolerance, gate at every entry transition, ordered/de-duplicated/rate-limited events, restarts, rollback, position separation, ghost-trade prevention, corrected daily-drawdown maths, costs/specs/margin sizing, v2 journal, 13-scenario failure-mode matrix); live mutants killed 38/38. EXPERIMENTAL: no performance was computed; Pine behaviour is UNVERIFIED (mirrors this reference)."
     }
   },
   "phase2_internal_pass": true,
-  "elapsed_s": 1066.1
+  "elapsed_s": 1188.8
 }
