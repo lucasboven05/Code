@@ -1,4 +1,5 @@
 # 19 — APEX Intelligence: implementation plan and exact specification (EXPERIMENTAL — nothing here is validated)
+> **V3 (2026-11-29, research/20) supersedes parts of this document:** the 'no varip / once-per-bar' alert design (§5), the bar-count BUY/SELL window and live-ATR tolerance (§2 rule 3), the combined opportunity/management arbitration (§3), the risk formulas (§4) and the display names. Read research/20 first.
 Product direction (owner, 2026-11-29): complexity inside, simplicity outside — one actionable status, entry, stop, target, risk. **The research methodology, frozen 429 configurations, registry, tournament, holdout and Phase 0–9 roadmap are unchanged.** No validated strategy exists, therefore the automatic selection is an **experimental arbitration that abstains** (below). No confidence percentages, no A+ ratings, no "N indicators agree" scoring.
 
 ## 1. Architecture

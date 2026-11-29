@@ -113,21 +113,44 @@ MUTANTS = [
     ("3A: spread baseline also inflates the commission", "src/validation/tournament.py", "spread_mult=scale * spread_base, commission_price=cp,", "spread_mult=scale * spread_base, commission_price=cp * spread_base,"),
     ("3A: FXCM negative open spreads dropped instead of clipped (bars lost)", "src/data/bidask.py", 'df["spread_open"] = raw_open.clip(lower=0.0)', 'df = df[raw_open >= 0]; df["spread_open"] = raw_open[raw_open >= 0]'),
     ("daily loss cap ignored", "src/execution/engine.py", 'elif cfg.daily_loss_r_cap is not None and day_r[day] <= -cfg.daily_loss_r_cap:', 'elif False:'),
-    # ---- APEX Intelligence reference modules (state machine, arbitration, risk gate, journal)
+    # ---- APEX Intelligence v3 reference modules (candidate machine, position, arbitration, event ledger, risk gate, journal)
     ("LIVE: WAIT FOR ENTRY expiry off by one bar", "src/live/state_machine.py", "if b.idx > s.born + s.expiry:", "if b.idx >= s.born + s.expiry:"),
-    ("LIVE: invalidation counted on an unfinished bar", "src/live/state_machine.py", "if b.confirmed and ctx.cancel:", "if ctx.cancel:"),
+    ("LIVE: invalidation counted on an unfinished bar", "src/live/state_machine.py", "if b.confirmed and (ctx.cancel or _far_broken(s, b)):", "if ctx.cancel or _far_broken(s, b):"),
+    ("LIVE: frozen far-edge invalidation ignored", "src/live/state_machine.py", "return (s.far_long is not None and b.c < s.far_long) or (s.far_short is not None and b.c > s.far_short)", "return False"),
     ("LIVE: whipsaw (both stop levels crossed) not cancelled", "src/live/state_machine.py", "if len(hits) > 1:", "if False:"),
     ("LIVE: stop-order gap-through filled at the level instead of the open", "src/live/state_machine.py", "entry = b.o if (b.o >= px if d > 0 else b.o <= px) else px          # gap: filled at the open", "entry = px"),
-    ("LIVE: pending-order chase tolerance disabled", "src/live/state_machine.py", "if chase > p.tol_atr * b.atr or net_rr(entry, stop, tgt, d, ctx.cost) < p.min_rr:", "if net_rr(entry, stop, tgt, d, ctx.cost) < p.min_rr:"),
-    ("LIVE: market trigger enters at the signal close instead of the NEXT open", "src/live/state_machine.py", "            entry = b.o\n            chase = (entry - s.ref) * d", "            entry = s.ref\n            chase = (entry - s.ref) * d"),
-    ("LIVE: same-bar stop+target resolved in favour of the target", "src/live/state_machine.py", "    if stop_hit:\n        return _term(m, S.STOP_REACHED", "    if stop_hit and not tgt_hit:\n        return _term(m, S.STOP_REACHED"),
-    ("LIVE: setups armed on an unfinished bar", "src/live/state_machine.py", "if b.confirmed and arm is not None:", "if arm is not None:"),
-    ("LIVE: terminal state shown one bar too long", "src/live/state_machine.py", "if st in TERMINAL and b.idx - m.term_idx < p.terminal_hold:", "if st in TERMINAL and b.idx - m.term_idx <= p.terminal_hold:"),
+    ("LIVE: current-price range check removed from the availability test", "src/live/state_machine.py", "    if (b.c - s.ref) * d > s.tol:\n        return False, False,", "    if False:\n        return False, False,"),
+    ("LIVE: stop-already-touched check removed from the availability test", "src/live/state_machine.py", "    if (lo <= s.stop) if d > 0 else (hi >= s.stop):", "    if False:"),
+    ("LIVE: entry window (signal age) not enforced", "src/live/state_machine.py", "    if b.idx - s.trig_idx >= p.exec_window:", "    if False:"),
+    ("LIVE: risk gate not re-checked at the pending trigger", "src/live/state_machine.py", "            if ctx.blocked:                                              # the risk gate is re-checked at the trigger transition", "            if False:"),
+    ("LIVE: risk gate not part of the continuous availability test", "src/live/state_machine.py", "    if ctx.blocked:\n        return False, False, \"RISK BLOCKED: \" + ctx.blocked", "    if False:\n        return False, False, \"RISK BLOCKED: \" + ctx.blocked"),
     ("LIVE: net R:R ignores estimated costs", "src/live/state_machine.py", "risk = (entry - stop) * d + cost", "risk = (entry - stop) * d"),
-    ("LIVE: arbitration picks one of several actionable candidates instead of abstaining", "src/live/arbiter.py", "if len(active) > 1 and not policy_validated:", "if len(active) > 99 and not policy_validated:"),
-    ("LIVE: daily limit uses balance only (not the higher of balance and equity)", "src/live/risk_gate.py", "hi = max(dsb, dse)", "hi = dsb"),
-    ("LIVE: floor safeguard missing from allowed risk", "src/live/risk_gate.py", "allowed = max(0.0, min(nominal, 0.5 * daily_remain, 0.5 * floor_dist))", "allowed = max(0.0, min(nominal, 0.5 * daily_remain))"),
-    ("LIVE: stale risk inputs no longer block", "src/live/risk_gate.py", "stale = stamp_age_hours is None or stamp_age_hours > STALE_HOURS", "stale = stamp_age_hours is None"),
+    ("LIVE: market trigger simulated fill at the signal close instead of the NEXT open", "src/live/state_machine.py", "            s = replace(s, entry=b.o, entry_idx=b.idx)", "            s = replace(s, entry=s.ref, entry_idx=b.idx)"),
+    ("LIVE: invalid geometry accepted at arming", "src/live/state_machine.py", "if leg is not None and geometry_ok(d, *leg) and net_rr", "if leg is not None and net_rr"),
+    ("LIVE: gap beyond the stop accepted as an entry", "src/live/state_machine.py", "    if (entry - s.stop) * d <= 0:", "    if False:"),
+    ("LIVE: adopted setup shown as a missed entry instead of handed off", "src/live/state_machine.py", "        if ctx.adopted:", "        if False:"),
+    ("LIVE: setups armed on an unfinished bar", "src/live/state_machine.py", "if b.confirmed and arm is not None:", "if arm is not None:"),
+    ("LIVE: position resolves same-candle stop+target in favour of the target", "src/live/position.py", "    if stop_hit:\n        return replace(pos, state=S.STOP_REACHED, term_idx=b.idx, ambiguous", "    if stop_hit and not tgt_hit:\n        return replace(pos, state=S.STOP_REACHED, term_idx=b.idx, ambiguous"),
+    ("LIVE: trigger-candle stop touch ignored", "src/live/position.py", "if b.idx == pos.trig_idx + 1 and pos.kind != \"MKT\" and", "if False and"),
+    ("LIVE: clock exit applied on an unfinished bar", "src/live/position.py", "if b.confirmed and exit_txt:", "if exit_txt:"),
+    ("LIVE: arbitration picks one of several opportunities instead of abstaining", "src/live/arbiter.py", "if len(opps) > 1:", "if len(opps) > 99:"),
+    ("LIVE: a new candidate can hide the monitored position", "src/live/arbiter.py", "if pos is not None and pos.state == S.MANAGE:", "if False:"),
+    ("LIVE: withdrawal also fires intrabar (flicker floods)", "src/live/events.py", "            elif confirmed:\n                if self.dev[\"emitted\"]:", "            elif True:\n                if self.dev[\"emitted\"]:"),
+    ("LIVE: displayed event identity not de-duplicated (repeated ticks re-alert)", "src/live/events.py", "        elif ident != self.cur:", "        else:"),
+    ("LIVE: alert budget (rate limit) disabled", "src/live/events.py", "if self.cnt >= self.hard_cap or (low and (self.cnt >= self.low_cap or self.bar_low >= self.per_bar_low)):", "if False:"),
+    ("LIVE: misses / cancels of never-shown setups are announced", "src/live/events.py", "if ev in (\"ENTRY MISSED\", \"ENTRY UNAVAILABLE\", \"CANCEL SETUP\") and ev_id not in self.known:", "if False:"),
+    ("LIVE: availability flapping not capped", "src/live/events.py", "elif n > self.max_repeats or (disp.state in DEVELOPING and n > 1):", "elif False:"),
+    ("LIVE: any triggered setup becomes a position (ghost trades)", "src/live/engine.py", "ok = (sid in self.ledger.presented) if observed else", "ok = True if observed else"),
+    ("LIVE: review-only history position carried into the live view", "src/live/engine.py", "if self.pos is not None and not self.pos.observed:", "if False:"),
+    ("LIVE: new entries not blocked while a position is monitored", "src/live/engine.py", "blk = \"\" if adopted else (POSITION_OPEN if pos_open else blocked)", "blk = \"\" if adopted else blocked"),
+    ("LIVE: daily room computed from realised P/L only (old formula)", "src/live/risk_gate.py", "daily_remain = equity - daily_floor", "daily_remain = daily_limit - max(0.0, -float_pl)"),
+    ("LIVE: internal daily allowance missing", "src/live/risk_gate.py", "int_remain = int_stop_pct / 100.0 * init - max(0.0, dsb - equity)", "int_remain = int_stop_pct / 100.0 * init"),
+    ("LIVE: manually reported open exposure ignored", "src/live/risk_gate.py", "room = min(0.5 * (daily_remain - open_risk), 0.5 * (floor_dist - open_risk), int_remain - open_risk)", "room = min(0.5 * daily_remain, 0.5 * floor_dist, int_remain)"),
+    ("LIVE: future risk timestamp accepted", "src/live/risk_gate.py", "    elif future:", "    elif False:"),
+    ("LIVE: stale risk inputs no longer block", "src/live/risk_gate.py", "    elif stale and block_if_stale:", "    elif False:"),
+    ("LIVE: planned size ignores spread, slippage and commission", "src/live/risk_gate.py", "per_lot = (dist + spread + slippage) * contract + commission_per_lot", "per_lot = dist * contract"),
+    ("LIVE: margin cap not enforced", "src/live/risk_gate.py", "if margin > margin_cap * equity:", "if False:"),
+    ("LIVE: journal lead time uses the candle time instead of the observed time", "src/live/journal.py", "lead.append((nxt[0].obs_ms - p.obs_ms) / 60_000.0)", "lead.append((nxt[0].t_ms - p.t_ms) / 60_000.0)"),
     ("LIVE: journal expectancy ignores costs", "src/live/journal.py", "net = [r - cost_r for r in rs]", "net = list(rs)"),
 ]
 
@@ -153,7 +176,7 @@ def main():
             tests = ["tests/test_candidates.py", "tests/test_candidates_levels.py", "tests/test_candidates_audit.py", "tests/test_placebo_flip.py", "tests/test_exec_known_answer.py"]
             extra = ["-k", "not null_calibration"]
         elif name.startswith("LIVE"):
-            tests = ["tests/test_live_state_machine.py"]
+            tests = ["tests/test_live_candidate.py", "tests/test_live_position.py", "tests/test_live_events.py", "tests/test_live_gate.py", "tests/test_live_scenarios.py"]
         elif name.startswith("3A"):
             tests = ["tests/test_third_party_data.py", "tests/test_tournament.py"]
         elif name.startswith("TOURN"):

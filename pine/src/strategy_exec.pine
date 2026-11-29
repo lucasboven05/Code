@@ -49,6 +49,12 @@ if posNow and not posPrev
         strategy.cancel(pendName + "-L")
         strategy.cancel("x-" + pendName + "-L")
 if not posNow and posPrev
+    // E2 cooldown (Python: last signal OR observed exit): an observed exit of an E2 position restarts it
+    if pendName == "E2"
+        if strategy.position_size[1] > 0
+            eExitL := bar_index
+        else
+            eExitS := bar_index
     // position closed: reset every per-trade variable so nothing leaks into the next setup
     entryBar := -1
     holdBars := 0

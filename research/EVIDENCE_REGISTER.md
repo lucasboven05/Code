@@ -120,3 +120,15 @@ Chart mode = bid for XAUUSD/EURUSD/NDX100 · contract sizes 100 / 100,000 / 20 �
 | Arbitrated selection among candidates | REJECTED as a selector for now (no validated candidate / policy): the display abstains | D-069 |
 | Profitability of the decision display | **No claim** (not tested) | - |
 
+## APEX Intelligence V3 (2026-11-29) — live-engine audit; no new alpha
+| Item | Status | Evidence / note |
+|---|---|---|
+| Continuous entry availability, frozen tolerance, gate at every entry transition (Python reference) | TESTED (synthetic hand-built sequences + random-walk invariants + mutants; infrastructure only) | `tests/test_live_candidate.py`, A24 |
+| Event ledger: ordered, de-duplicated, rate-limited alerts, withdrawal, restart baseline | TESTED (reference); Pine mirror IMPLEMENTED, **real-time behaviour UNVERIFIED** | `tests/test_live_events.py`, `tests/test_pine.py` |
+| Position module / presented-only adoption / ghost-trade prevention | TESTED (reference) | `tests/test_live_position.py` |
+| Corrected daily-drawdown maths, three-valued eligibility, sizing with costs/specs/margin | TESTED (reference); formulas HYPOTHESIS until compared with real MT5 / FundingPips figures (daily reset 17:00 NY and margin cap UNVERIFIED) | `tests/test_live_gate.py` |
+| Failure-mode matrix (13 scenarios) | TESTED | `reports/live_failure_mode_matrix.md` |
+| Pine↔Python parity fixes C / E2 / A | IMPLEMENTED (offline); parity itself UNVERIFIED (feeds differ) | `research/20` §8 |
+| Early-warning usefulness, entry-timing variants, P3 concepts | HYPOTHESIS: forward journal only; any variant = new registered trial | D-073, `research/20` §10 |
+| Profitability of any strategy or of the display | **No claim** | - |
+

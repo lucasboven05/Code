@@ -19,6 +19,7 @@ strategy("APEX Research Strategy [EXPERIMENTAL]", shorttitle = "APEX-S", overlay
 // ---------------------------------------------------------------- inputs
 G_SEL = "1 Setup selection"
 setupSel = input.string("H Inside-bar breakout", "Active setup", options=["H Inside-bar breakout", "D1 ORB breakout", "D2 ORB retest", "E2 Z-score mean reversion", "C Compression breakout", "B Sweep + MSS", "A FVG / OB zone retracement"], group=G_SEL, tooltip="Each candidate can be tested on its own. Defaults are pre-registered grid cells, not optimised values. ALL mode shows D1 only for the opening-range family.")
+forceTf  = input.bool(false, "RESEARCH ONLY: run candidates on a chart timeframe they were NOT registered for", group=G_SEL, tooltip="Registered timeframes (research/04): D opening-range = 5m; H, E2, C, B, A = 15m. On any other chart timeframe a candidate is DISABLED (its definition would silently change). Tick this only to explore; results are then not comparable with the registered candidates.")
 G_COM = "2 Common"
 atrLen   = input.int(14, "ATR length", minval=2, group=G_COM)
 geoMin   = input.float(0.5, "Min stop distance (x ATR) - cost-aware geometry", minval=0.0, step=0.1, group=G_COM)
@@ -169,13 +170,16 @@ confirmed = barstate.isconfirmed
 
 selEff = setupSel
 isAll = selEff == "ALL (indicator only)"
-onH  = isAll or selEff == "H Inside-bar breakout"
-onD1 = isAll or selEff == "D1 ORB breakout"
-onD2 = isAll or selEff == "D2 ORB retest"
-onE  = isAll or selEff == "E2 Z-score mean reversion"
-onC  = isAll or selEff == "C Compression breakout"
-onB  = isAll or selEff == "B Sweep + MSS"
-onA  = isAll or selEff == "A FVG / OB zone retracement"
+tfSec  = timeframe.in_seconds()
+tfOk15 = forceTf or tfSec == 900
+tfOk5  = forceTf or tfSec == 300
+onH  = tfOk15 and (isAll or selEff == "H Inside-bar breakout")
+onD1 = tfOk5 and (isAll or selEff == "D1 ORB breakout")
+onD2 = tfOk5 and (isAll or selEff == "D2 ORB retest")
+onE  = tfOk15 and (isAll or selEff == "E2 Z-score mean reversion")
+onC  = tfOk15 and (isAll or selEff == "C Compression breakout")
+onB  = tfOk15 and (isAll or selEff == "B Sweep + MSS")
+onA  = tfOk15 and (isAll or selEff == "A FVG / OB zone retracement")
 
 // ================================================================ H - inside-bar breakout (OCO stop orders)
 if onH and confirmed
@@ -279,9 +283,11 @@ eSd = ta.stdev(close, eN)
 eZv = eSd > 0 ? (close - eSma) / eSd : 0.0
 var int eLastL = -100000
 var int eLastS = -100000
+var int eExitL = -100000        // set by the position module / strategy when an E2 position ends (Python: cooldown from the last signal OR the last observed exit)
+var int eExitS = -100000
 if onE and confirmed and not na(eSma) and eSd > 0 and (not eGate or er30 <= 0.30)
     eSide = eZv <= -eZ ? 1 : eZv >= eZ ? -1 : 0
-    cool = eSide > 0 ? bar_index - eLastL >= eCool : bar_index - eLastS >= eCool
+    cool = eSide > 0 ? bar_index - math.max(eLastL, eExitL) >= eCool : bar_index - math.max(eLastS, eExitS) >= eCool
     if eSide != 0 and cool
         stp = close - eSide * eStopAtr * atr14
         if geo(math.abs(close - stp), 0.0)
@@ -309,6 +315,7 @@ var int cRun = 0
 var float cBoxH = na
 var float cBoxL = na
 var int cBorn = -1
+bool cBrk = false
 if onC and confirmed
     comp = not na(atrPct) and atrPct <= cPct
     if not na(cBoxH)
@@ -318,6 +325,7 @@ if onC and confirmed
         else
             cDir = close > cBoxH + 0.1 * atr14 ? 1 : close < cBoxL - 0.1 * atr14 ? -1 : 0
             if cDir != 0
+                cBrk := true
                 bh = cBoxH
                 bl = cBoxL
                 cBoxH := na
@@ -342,7 +350,7 @@ if onC and confirmed
                     sC.zBot := bl
                     sC.zKind := "box"
                     sC.why := "C compression: ATR percentile <= " + str.tostring(cPct, "#") + " for " + str.tostring(cM) + " bars formed a tight box (" + str.tostring(bl, format.mintick) + " - " + str.tostring(bh, format.mintick) + "); first close beyond it by 0.1 ATR. Stop = opposite box side (capped 2 ATR), target " + str.tostring(rrInput) + "R" + (cSlope ? "; 1H EMA20 slope agrees." : ".")
-    if na(cBoxH) and not (sC.armL or sC.armS)
+    if na(cBoxH) and not cBrk
         if comp
             cRun += 1
             if cRun >= cM
@@ -610,6 +618,12 @@ if posNow and not posPrev
         strategy.cancel(pendName + "-L")
         strategy.cancel("x-" + pendName + "-L")
 if not posNow and posPrev
+    // E2 cooldown (Python: last signal OR observed exit): an observed exit of an E2 position restarts it
+    if pendName == "E2"
+        if strategy.position_size[1] > 0
+            eExitL := bar_index
+        else
+            eExitS := bar_index
     // position closed: reset every per-trade variable so nothing leaks into the next setup
     entryBar := -1
     holdBars := 0

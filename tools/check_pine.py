@@ -17,6 +17,16 @@ def lint(text: str, kind: str) -> list[str]:
                      (r"calc_on_every_tick\s*=\s*true", "calc_on_every_tick=true repaints"), (r"process_orders_on_close\s*=\s*true", "process_orders_on_close=true"),
                      (r"barmerge\.lookahead_on(?!.*\[1\])", None)):
         pass
+    ledger_lines = None
+    if kind == "indicator":
+        ledger_lines, on = set(), False
+        for i, l in enumerate(lines, 1):
+            if "==== EVENT LEDGER (varip) BEGIN" in l:
+                on = True
+            if on:
+                ledger_lines.add(i)
+            if "==== EVENT LEDGER (varip) END" in l:
+                on = False
     # every request.security: explicit lookahead; lookahead_on only together with a [1] shifted expression (previous COMPLETED higher-timeframe bar)
     for i, l in enumerate(lines, 1):
         if "request.security(" in l:
@@ -24,10 +34,18 @@ def lint(text: str, kind: str) -> list[str]:
                 errs.append(f"line {i}: request.security without explicit lookahead")
             if "lookahead_on" in l and not re.search(r"\)\s*\[1\]\s*,\s*lookahead", l) and not re.search(r"\w\[1\]\s*,\s*lookahead", l):
                 errs.append(f"line {i}: lookahead_on without a [1]-shifted expression (repaint risk)")
-        for pat, why in ((r"//@version=5", "v5 header"), (r"\bvarip\b", "varip is not allowed"), (r"(?<![\w.])security\(", "legacy security() call"),
+        code = l.split("//")[0]
+        for pat, why in ((r"//@version=5", "v5 header"), (r"(?<![\w.])security\(", "legacy security() call"),
                          (r"calc_on_every_tick\s*=\s*true", "calc_on_every_tick=true"), (r"process_orders_on_close\s*=\s*true", "process_orders_on_close=true")):
             if re.search(pat, l):
                 errs.append(f"line {i}: {why}")
+        in_ledger = ledger_lines is not None and i in ledger_lines
+        if re.search(r"\bvarip\b", code) and not in_ledger:
+            errs.append(f"line {i}: varip outside the marked EVENT LEDGER region (intrabar-persistent state is allowed ONLY for what was already announced)")
+        if re.search(r"\balert\.freq_all\b", code) and not in_ledger:
+            errs.append(f"line {i}: alert.freq_all outside the EVENT LEDGER (it would repeat events on every tick)")
+        if re.search(r"(?<![\w.])alert\(", code) and not in_ledger:
+            errs.append(f"line {i}: alert() outside the EVENT LEDGER (all alerts go through the de-duplicating ledger)")
     # every setup block that can arm a signal is gated by the confirmed bar
     for i, l in enumerate(lines, 1):
         nxt = lines[i].strip() if i < len(lines) else ""
@@ -50,24 +68,28 @@ def lint(text: str, kind: str) -> list[str]:
             errs.append("alerts missing")
         if "if barstate.islast and showDash" not in t:
             errs.append("dashboards missing")
-        # APEX Intelligence rules (research/19): one 15-state machine per candidate, abstaining arbitration, transition alerts, hard risk block, journal line
-        for need, why in (("f_mach(", "state machine missing"), ("nAct > 1", "abstaining arbitration missing"), ("ST_NOTRADE", "NO TRADE state missing"),
-                          ("APEXJ|1|", "journal line missing"), ("alert.freq_once_per_bar", "transition alerts missing"), ("staleIn", "stale-input block missing"),
+        # APEX Intelligence v3 rules (research/20): separate candidate machines / adoption / position / arbitration / ledger; hard risk block; named objects; no history by default
+        for need, why in (("f_mach(", "candidate state machine missing"), ("f_pos(", "separate position module missing"), ("f_avail(", "continuous entry-availability check missing"),
+                          ("nOpp > 1", "abstaining arbitration missing"), ("ST_NOTRADE", "NO TRADE state missing"), ("APEXJ|2|", "journal line (v2) missing"),
+                          ("alert.freq_all", "ledger alert missing"), ("a_presented", "presented-setup ledger missing"), ("posOpenC", "candidates are not blocked by an open position"),
+                          ("staleIn", "stale-input block missing"), ("futureIn", "future-timestamp check missing"), ("beforeReset", "daily-reset check missing"),
                           ('input.string("SIMPLE", "Display mode", options=["SIMPLE", "STANDARD", "RESEARCH"]', "SIMPLE/STANDARD/RESEARCH modes (SIMPLE default) missing"),
-                          ("showHist   = input.bool(false", "historical markers must be OFF by default"), ('"ENTRY: "', "entry lines must be named"), ('"STOP "', "stop lines must be named"),
-                          ('"TARGET "', "target lines must be named"), ("refUpN.get(dFocus)", "reference levels must be named"), ("DISP.get(", "plain-language state names missing"), ("specsVerified", "verified-specs size rule missing"), ("ctxBlocked", "risk gate not wired into the machine")):
+                          ("showHist   = input.bool(false", "historical markers must be OFF by default"), ('"ENTRY "', "entry lines must be named"), ('"STOP "', "stop lines must be named"),
+                          ('"TARGET "', "target lines must be named"), ('"INVALIDATION "', "invalidation line must be named"), ("refUpN.get(dFocus)", "reference levels must be named"),
+                          ("DISP.get(", "plain-language state names missing"), ("specsVerified", "verified-specs size rule missing"), ("ctxBlocked", "risk gate not wired into the machine"),
+                          ("if blk != \"\"", "risk gate must be re-checked at the pending trigger"), ("tfOk15", "timeframe guard missing"), ("dailyFloorLvl", "daily-floor equity formula missing")):
             if need not in t:
                 errs.append(why)
-        if "alert.freq_all" in t:
-            errs.append("alert.freq_all would repeat events on every tick")
         for i, l in enumerate(lines, 1):
             if re.search(r"\bST_(BUY|SELL)\b.*\bfor s in sigs\b", l):
                 errs.append(f"line {i}: BUY/SELL display must not come from raw candidate signals")
         n_mach = len(re.findall(r"^MV m[A-Z0-9]+ = f_mach\(", t, re.M))
         if n_mach != 6:
             errs.append(f"expected 6 candidate state machines, found {n_mach}")
-        if re.search(r"\bfmv\.liveCap\b", t) is None:
-            errs.append("alert call-site split (live vs close-only) missing")
+        if "f_isOpp(m)" not in t.replace("MV m", "m") and "f_isOpp(" not in t:
+            errs.append("opportunity definition missing")
+        if re.search(r"hiRef|todayPL", t):
+            errs.append("obsolete daily-loss inputs (todayPL / hiRef) must not return: the daily floor is computed from equity")
     else:
         if not re.search(r'strategy\("APEX Research Strategy \[EXPERIMENTAL\]"', t):
             errs.append("strategy title must carry [EXPERIMENTAL]")

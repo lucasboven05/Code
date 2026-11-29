@@ -55,7 +55,7 @@ def test_all_six_candidates_are_individually_selectable_and_strategy_has_no_all_
 
 def test_every_required_indicator_function_is_present():
     ind = (ROOT / "pine" / "APEX_Research_Indicator.pine").read_text(encoding="utf-8")
-    for needle in ("f_bias(", "request.security(", "trendTxt", "volTxt", "label.new(", "line.new(", "box.new(", "tooltip = body", "alertcondition(", "alert(evMsg",
+    for needle in ("f_bias(", "request.security(", "trendTxt", "volTxt", "label.new(", "line.new(", "box.new(", "tooltip = body", "alertcondition(", "alert(rqBase.get(k)",
                    "FundingPips risk", "dailyLimit", "floorDist", "allowedRisk", "table.new("):
         assert needle in ind, needle
 
@@ -109,34 +109,64 @@ def test_pine_state_names_numbers_and_parameters_mirror_the_python_reference():
         assert re.search(rf"^{name}\s*= input\.\w+\({val!r}[,)]".replace("0.25", "0.25"), t, re.M) or re.search(rf"^{name}\s*= input\.\w+\({val},", t, re.M), name
 
 
-def test_pine_risk_gate_texts_and_formulas_mirror_risk_gate_py():
+def test_pine_risk_gate_texts_priority_and_formulas_mirror_risk_gate_py():
     sys.path.insert(0, str(ROOT / "src"))
     try:
         from live.risk_gate import STALE_HOURS, gate
     finally:
         sys.path.remove(str(ROOT / "src"))
     t = _ind()
-    order = [gate(balance=10000.0, stamp_age_hours=None)["status"], gate(balance=10000.0, today_pl=-100.0, stamp_age_hours=1)["status"],
-             gate(balance=9000.0, stamp_age_hours=1)["status"], gate(balance=10000.0, trades_today=2, stamp_age_hours=1)["status"], gate(balance=10000.0, news=True, stamp_age_hours=1)["status"],
-             gate(balance=10000.0, ny_minute=1000, stamp_age_hours=1)["status"], gate(balance=10000.0, ny_dow=4, ny_minute=970, stamp_age_hours=1)["status"],
-             gate(balance=10000.0, ny_dow=6, ny_minute=600, stamp_age_hours=1)["status"], gate(balance=9020.0, stamp_age_hours=1)["status"], gate(balance=10000.0, stamp_age_hours=1)["status"]]
+    ok = dict(balance=10000.0, day_start_balance=10000.0, stamp_age_hours=1.0)
+    g = lambda **kw: gate(**{**ok, **kw})["status"]  # noqa: E731
+    order = [g(day_start_balance=0.0), g(stamp_age_hours=-5.0), g(stamp_age_hours=None), g(stamp_before_reset=True), g(float_pl=-100.0), g(balance=9000.0, day_start_balance=9000.0),
+             g(trades_today=2), g(news=True), g(risk_pct=0.0),
+             g(ny_minute=1000), g(ny_dow=4, ny_minute=970), g(ny_dow=6, ny_minute=600), g(balance=9020.0, day_start_balance=9020.0), g()]
     pos = [t.index('"' + s_ + '"') for s_ in order]
-    assert pos == sorted(pos), "status priority order differs from the Python gate"
-    assert f"stampAgeH > {STALE_HOURS}" in t and "0.5 * dailyRemain, 0.5 * floorDist" in t and "dailyPct / 100.0 * hiRef" in t and "math.max(dsb, dse)" in t
+    assert pos == sorted(pos), "status texts / priority order differ from the Python gate"
+    assert f"stampAgeH > {STALE_HOURS}" in t and "stampAgeH < -0.1" in t and "dailyFloorLvl = dayRef - dailyLimit" in t and "dailyRemain = equityNow - dailyFloorLvl" in t
+    assert "equityNow = curBal + floatPL" in t and "dayRef = math.max(dsb, dse)" in t and "0.5 * (dailyRemain - openRiskUsd)" in t and "0.5 * (floorDist - openRiskUsd)" in t
+    assert "intRemain = intStopPct / 100.0 * acctInit - math.max(0.0, dsb - equityNow)" in t and "dailyPct / 100.0 * dayRef" in t
 
 
-def test_alert_contract_uses_two_call_sites_and_the_journal_line_matches_the_parser():
-    t = _ind()
-    assert t.count("alert(evMsg") == 2 and "alert.freq_once_per_bar)" in t and "alert.freq_once_per_bar_close)" in t and "varip" not in t
+def test_pine_ledger_constants_display_names_and_journal_v2_mirror_the_python_reference():
+    import re
     sys.path.insert(0, str(ROOT / "src"))
     try:
+        from live.events import Ledger
         from live.journal import parse_line
+        from live.state_machine import DISPLAY, Params, S
     finally:
         sys.path.remove(str(ROOT / "src"))
-    sample = "APEXJ|1|XAUUSD|15.0|H|3|BUY NOW|1700000000000|1|2000.10|1999.00|2002.30|2000.10|level reached"
-    e = parse_line("APEX-EXP | ... | " + sample)
-    assert e is not None and e.cand == "H" and e.sid == 3 and e.event == "BUY NOW" and e.entry == 2000.10
-    assert t.count('"APEXJ|1|" + syminfo.ticker + "|" + str.tostring(tfMin) + "|" + evCode + "|"') == 1       # field order = parser field order
+    t = _ind()
+    L = Ledger()
+    assert f"bar_index - (a_lastDevKey == devKey ? a_lastDevBar : -1000000) < {L.cooldown_bars}" in t
+    assert f"a_cnt >= {L.hard_cap} or (isLowEv and (a_cnt >= {L.low_cap} or a_barLow >= {L.per_bar_low}))" in t and f"timenow - a_win0 > {L.win_ms}" in t
+    assert f"nHit > {L.max_repeats} or (dispDev and nHit > 1)" in t
+    arr = re.search(r'var array<string> DISP = array\.from\(([^)]*)\)', t).group(1)
+    assert [x.strip().strip('"') for x in arr.split(",")] == [DISPLAY[S(i)] for i in range(15)]
+    p = Params()
+    assert p.exec_window == 2 and re.search(r'execWin\s*= input\.int\(2,', t) and re.search(r'tolAtr\s*= input\.float\(0\.25,', t)
+    jl = 'jl = "APEXJ|2|" + syminfo.ticker + "|" + str.tostring(tfMin) + "|" + rqCand.get(k) + "|" + rqId.get(k) + "|" + ev + "|" + str.tostring(time) + "|" + str.tostring(timenow) + "|" + str.tostring(a_seq) + "|" + str.tostring(rqDir.get(k))'
+    assert jl in t                                                                                   # field order = parser field order
+    e = parse_line("APEX-EXP | ... | APEXJ|2|XAUUSD|15.0|H|H-3|BUY NOW|1700000000000|1700000012345|7|1|2000.10|1999.00|2002.30|2000.10|level reached")
+    assert e is not None and e.cand == "H" and e.setup == "H-3" and e.event == "BUY NOW" and e.obs_ms == 1700000012345 and e.t_ms == 1700000000000 and e.seq == 7 and e.entry == 2000.10
+
+
+def test_alert_architecture_one_ledger_freq_all_with_deduplication_and_varip_only_inside_it():
+    t = _ind()
+    lines = t.splitlines()
+    begin = next(i for i, l in enumerate(lines) if "EVENT LEDGER (varip) BEGIN - logic" in l)
+    end = next(i for i, l in enumerate(lines) if i > begin and "EVENT LEDGER (varip) END" in l)
+    inside = "\n".join(lines[begin:end])
+    assert inside.count("alert(") == 1 and "alert.freq_all" in inside and "alert.freq_once_per_bar" not in t
+    outside = "\n".join(lines[:begin] + lines[end:])
+    assert "alert(" not in outside.replace("alertcondition(", "") and "alert.freq_all" not in outside.replace("// ", "")
+    code = [l.split("//")[0] for l in lines]
+    varip_lines = [i for i, l in enumerate(code) if "varip " in l]
+    declared = [i for i, l in enumerate(lines) if "EVENT LEDGER (varip) BEGIN" in l or "EVENT LEDGER (varip) END" in l]
+    assert varip_lines and all(any(declared[k] < i < declared[k + 1] for k in range(0, len(declared), 2)) for i in varip_lines)
+    s = (ROOT / "pine" / "APEX_Research_Strategy.pine").read_text(encoding="utf-8")
+    assert "varip" not in s.replace("// ", "") or all("varip" not in l.split("//")[0] for l in s.splitlines())
 
 
 def test_strategy_lifecycle_and_risk_fixes_are_present():
@@ -145,25 +175,55 @@ def test_strategy_lifecycle_and_risk_fixes_are_present():
     assert 'strategy.cancel("x-" + pendName + "-S")' in s and "if not posNow and posPrev" in s and "or intBlocked" in s
 
 
-def test_the_lint_enforces_the_intelligence_rules():
-    ok = _ind()
-    assert chk.lint(ok.replace("alert.freq_once_per_bar_close", "alert.freq_all", 1), "indicator")
-    assert any("abstaining" in e for e in chk.lint(ok.replace("nAct > 1", "nAct > 99"), "indicator"))
-    assert any("expected 6" in e for e in chk.lint(ok.replace("MV mH = f_mach(", "MV mH = f_machX(", 1), "indicator"))
-    assert any("stale" in e for e in chk.lint(ok.replace("staleIn", "staleXX"), "indicator"))
-
-
 def test_ui_contract_clean_default_named_objects_and_plain_language():
     t = _ind()
     assert 'input.string("SIMPLE", "Display mode", options=["SIMPLE", "STANDARD", "RESEARCH"]' in t and "SIMPLE (autopilot analysis)" not in t
-    assert "showHist   = input.bool(false" in t and "showHist and not isResearch" in t                         # no historical markers unless asked
-    for named in ('"ENTRY: "', '"STOP "', '"TARGET "', "IMBALANCE ZONE TOP (FVG)", "OPENING RANGE HIGH", "SQUEEZE BOX TOP", "PREVIOUS-DAY HIGH", "MEAN (reversion target)", "BUY TRIGGER: previous candle high"):
-        assert named in t, named                                                                                # every drawn line / zone carries a name
-    for plain in ("PREPARE LONG", "PREPARE SHORT", "BUY NOW", "SELL NOW", "ENTRY MISSED", "CANCELLED", "WAIT FOR CLOSE", "TARGET HIT", "STOP HIT"):
+    assert "showHist   = input.bool(false" in t and "showHist and not isResearch" in t and "showFlag   = input.bool(false" in t        # no history and no duplicate flag by default
+    for named in ('"ENTRY "', '"STOP "', '"TARGET "', '"INVALIDATION "', '"WATCH TRIGGER: "', "BULLISH FVG", "BEARISH FVG", "BULLISH ORDER BLOCK + FVG", "SQUEEZE BOX",
+                  "OPENING RANGE HIGH", "SQUEEZE BOX TOP", "PREVIOUS-DAY HIGH", "MEAN (reversion target)", "BUY TRIGGER: previous candle high", "(developing)"):
+        assert named in t, named
+    for plain in ("PREPARE LONG", "PREPARE SHORT", "LONG TRIGGERED", "SHORT TRIGGERED", "ENTRY MISSED", "CANCELLED", "WAIT FOR CLOSE", "TARGET HIT", "STOP HIT", "MONITORING TRADE", "NO TRADE", "WATCHING", "SCANNING", "EXIT SIGNAL"):
         assert plain in t, plain
-    # SIMPLE mode: strategy codes (A/B/C/D/E2/H) only reach the screen through f_candName, which returns the plain name unless RESEARCH is selected
-    assert "isResearch ? CODES.get(i) + \" \" + PLAIN.get(i) : PLAIN.get(i)" in t
-    simple_rows = t.split("if not isSimple")[0].split("if barstate.islast and showDash")[1]
-    assert "CODES" not in simple_rows and "f_candName" not in simple_rows
-    # colour language
-    assert "color.green : s == ST_SELL ? color.red" in t and 'color.red, "STOP' in t and 'color.green, "TARGET' in t and 'color.blue, "ENTRY' in t
+    assert 'isResearch ? CODES.get(i) + " " + PLAIN.get(i) : PLAIN.get(i)' in t
+    panel = t.split("if barstate.islast and showDash")[1].split("    if isResearch")[0]
+    assert "CODES" not in panel                                                                                                         # strategy codes are only printed by f_candName in RESEARCH mode
+    assert "color.green : s == ST_SELL or s == ST_STOP ? color.red" in t and 'color.red, "STOP ' in t and 'color.green, "TARGET ' in t and 'color.blue, "ENTRY ' in t
+    assert 'f_row(pnl, r, "RISK DATA", riskDataTxt, riskDataCol)' in t                                                                # scanning shows risk-data availability
+    assert "no candidate is registered for this chart timeframe" in t and "tfOk15" in t and "tfOk5" in t
+
+
+def test_timeframe_guard_disables_candidates_on_unregistered_timeframes_in_both_scripts():
+    for n in ("APEX_Research_Indicator.pine", "APEX_Research_Strategy.pine"):
+        t = (ROOT / "pine" / n).read_text(encoding="utf-8")
+        assert "tfOk15 = forceTf or tfSec == 900" in t and "tfOk5  = forceTf or tfSec == 300" in t
+        for line in ('onH  = tfOk15 and', 'onD1 = tfOk5 and', 'onD2 = tfOk5 and', 'onE  = tfOk15 and', 'onC  = tfOk15 and', 'onB  = tfOk15 and', 'onA  = tfOk15 and'):
+            assert line in t, line
+
+
+def test_engine_parity_fixes_c_break_consumes_box_and_e2_exit_cooldown():
+    ind = _ind()
+    assert "bool cBrk = false" in ind and "cBrk := true" in ind and "if na(cBoxH) and not cBrk" in ind                                  # C: the first break consumes the box even if a filter rejects it
+    assert "math.max(eLastL, eExitL)" in ind and "eExitL := bar_index" in ind                                                           # E2: cooldown from the last signal OR the last observed exit
+    s = (ROOT / "pine" / "APEX_Research_Strategy.pine").read_text(encoding="utf-8")
+    assert 'if pendName == "E2"' in s and "eExitL := bar_index" in s
+
+
+def test_candidate_machine_uses_frozen_levels_and_rechecks_the_gate_at_every_entry_transition():
+    t = _ind()
+    assert "q_tol := tolAtr * atr14" in t and "(ent - ref) * d > tol" in t and "(price - ref) * d > tol" in t                           # tolerance frozen at arming, applied to the frozen reference
+    assert "q_farL := pFarL" in t and "close < q_farL" in t and "0.25 * atrNow" not in t                                              # far-edge invalidation uses the frozen zone edge, not a live ATR
+    assert t.count('"RISK BLOCKED: " + blk') >= 2 and "[aok, aperm, awhy] = f_avail(" in t                                           # gate at the trigger and in the continuous check
+    assert "adopted = posOpenC" in t and "POSITION_OPEN" in t                                                                           # a monitored position blocks NEW entries but never its own management
+    assert "nOpp > 1" in t and "(mi.avail and nOpp == 1)" in t and "pres = str.contains(a_presented" in t                              # only PRESENTED setups can become simulated positions
+
+
+def test_the_lint_enforces_the_intelligence_rules():
+    ok = _ind()
+    assert chk.lint(ok.replace("alert.freq_all", "alert.freq_once_per_bar", 1) + "\nalert(\"x\", alert.freq_all)\n", "indicator")
+    assert any("abstaining" in e for e in chk.lint(ok.replace("nOpp > 1", "nOpp > 99"), "indicator"))
+    assert any("expected 6" in e for e in chk.lint(ok.replace("MV mH = f_mach(", "MV mH = f_machX(", 1), "indicator"))
+    assert any("stale" in e for e in chk.lint(ok.replace("staleIn", "staleXX"), "indicator"))
+    assert any("varip outside" in e for e in chk.lint(ok + "\nvarip int zz = 0\n", "indicator"))
+    assert any("history" in e or "OFF by default" in e for e in chk.lint(ok.replace("showHist   = input.bool(false", "showHist   = input.bool(true"), "indicator"))
+    assert any("risk gate must be re-checked" in e for e in chk.lint(ok.replace('if blk != ""', 'if blkX != ""'), "indicator"))
+    assert any("daily-loss" in e for e in chk.lint(ok + "\ntodayPL = 0.0\n", "indicator"))
